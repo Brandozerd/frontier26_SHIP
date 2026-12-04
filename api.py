@@ -28,7 +28,7 @@ def build_twin(body: LogIn):
         nights = coach.parse_log(body.text)  # Claude reads messy logs; None without a key
         if not nights:
             raise HTTPException(422, {"why": e.why, "line": e.line})
-    return twin.analyze(nights, alarm=body.alarm, need=body.need)
+    return dict(twin.analyze(nights, alarm=body.alarm, need=body.need), ai=coach.enabled())
 
 
 @app.post("/api/coach")
@@ -40,7 +40,7 @@ def ai_coach(results: dict):
 
 @app.get("/api/health")
 def health():
-    return {"key_set": coach.enabled(), "model": coach.MODEL, "last_error": coach.last_error}
+    return {"ai_on": coach.enabled(), "model": coach.MODEL, "last_error": coach.last_error}
 
 
 @app.get("/api/sample")

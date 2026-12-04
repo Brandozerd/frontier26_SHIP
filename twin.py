@@ -30,24 +30,60 @@ def _hour(h, m, ampm, is_bed):
     return h % 24
 
 
+DAY_RE = r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*"
+
+
+def _clean(s):
+    s = re.sub(r"\bmidnight\b", "12am", s)
+    return re.sub(r"\bnoon\b", "12pm", s)
+
+
+def _days(s):
+    return re.findall(DAY_RE, s)
+
+
+def _times(s):
+    return re.findall(TIME, re.sub(DAY_RE, "", _clean(s)))
+
+
+def _chunks(text):
+    """One chunk per night. Commas split nights only when a new day starts after a full night,
+    so 'went to bed at 11 wed, up at 6' stays one night."""
+    for line in re.split(r"[\n;]+", text.lower()):
+        cur = []
+        for piece in (p.strip() for p in line.split(",")):
+            if not piece:
+                continue
+            if cur and _days(piece) and len(_times(" ".join(cur))) >= 2:
+                yield " ".join(cur)
+                cur = []
+            cur.append(piece)
+        if cur:
+            yield " ".join(cur)
+
+
 def parse_log(text):
-    """Lines like 'mon bed 1:30 woke 6 alarm' or 'sun 9 bed to 5'. Returns a list of night dicts."""
+    """Lines like 'mon bed 1:30 woke 6 alarm', 'went to bed at 11 wed, up at 6',
+    or 'thursday same as monday'. Returns a list of night dicts."""
     nights = []
-    for raw in re.split(r"[\n,;]+", text.lower()):
-        line = re.sub(r"\bmidnight\b", "12am", raw.strip())
-        line = re.sub(r"\bnoon\b", "12pm", line)
-        if not line:
+    for line in _chunks(text):
+        days, times = _days(line), _times(line)
+        day = days[0] if days else None
+        if day is None and nights and nights[-1]["day"]:
+            day = DAYS[(DAYS.index(nights[-1]["day"]) + 1) % 7]  # no day given: the next one
+        alarm = bool(re.search(r"\b(alarm|school)\b", line))
+        if len(times) < 2 and re.search(r"\bsame\b", line) and nights:
+            ref = next((n for n in reversed(nights) if len(days) > 1 and n["day"] == days[1]), nights[-1])
+            nights.append(dict(ref, day=day, alarm=ref["alarm"] or alarm))
             continue
-        day = next((d for d in DAYS if re.search(rf"\b{d}", line)), None)
-        times = re.findall(TIME, re.sub(r"\b(mon|tue|wed|thu|fri|sat|sun)\w*", "", line))
-        if not times and not day and nights:  # a trailing note like ", alarm" belongs to the night before
-            nights[-1]["alarm"] |= "alarm" in line
+        if not times and not days and nights:  # a note like 'alarm' on its own belongs to the night before
+            nights[-1]["alarm"] |= alarm
             continue
         if len(times) < 2:
-            raise ParseError(raw.strip(), "Need a bedtime and a wake time")
+            raise ParseError(line, "Need a bedtime and a wake time")
         bed = _hour(*times[0], is_bed=True)
         wake = _hour(*times[1], is_bed=False)
-        nights.append({"day": day, "bed": bed, "wake": wake, "alarm": "alarm" in line})
+        nights.append({"day": day, "bed": bed, "wake": wake, "alarm": alarm})
     if len(nights) < 3:
         raise ParseError(text.strip()[:60], "Log at least three nights")
     return nights

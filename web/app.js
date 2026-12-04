@@ -187,7 +187,7 @@ async function build() {
     }
     drawFull(data);
     renderResults(data);
-    askClaude(data);
+    if (data.ai) askClaude(data);
   } catch {
     setError("Twin could not reach the model. Check your connection and try again.");
   } finally {

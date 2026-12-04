@@ -3,4 +3,4 @@
 .hallmark/
 data/
 __pycache__/
-render.yaml
+tests/

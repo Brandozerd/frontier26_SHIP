@@ -1,0 +1,58 @@
+# Twin
+
+**Your body clock, built from your week.** Live demo: https://frontier26-ship.vercel.app
+
+Type a week of sleep in plain words ("tuesday midnight-ish to 6, alarm"). Twin replays it through a published
+model of the human body clock and tells you:
+
+- **When sleep will actually come tonight**, and how long you'd lie awake if you went to bed earlier.
+- **Your sleep debt** over the last week, against the sleep you say you need.
+- **Weekend jet lag**: how far your weekend sleep drifts from school nights.
+- **When your body's evening starts** (melatonin onset) and its low point, drawn on a 24 hour dial.
+
+## The problem
+
+Students with early school mornings and late weekends are told "just go to bed earlier". But your body clock
+moves with your schedule. After a late weekend, an early bedtime often means lying awake, and an alarm close to
+your body's low point feels rough even after a full night. Sleep apps track what happened. Twin models *why*,
+and what happens if you change it tonight.
+
+## How it works
+
+1. **Parse.** `twin.py` reads free-text logs: days, 12 or 24 hour times, "midnight", "same as monday",
+   bedtimes without am/pm (a bedtime of "11" means 11 pm, "12:30" means after midnight).
+2. **Simulate.** `engine.py` runs the Skeldon et al. (2023) model of the circadian clock and sleep pressure,
+   from the open-source [`circadian`](https://github.com/Arcascope/circadian) package. It burns in two weeks of
+   your average schedule, then replays your logged nights hour by hour, with sleep forced to match your log.
+3. **Ask "what if".** From the end of your log, it copies the model and tries bedtimes from 9 pm to 1 am,
+   reporting when sleep comes and how much you get before your alarm.
+4. **Explain.** A coach turns the numbers into a few plain sentences.
+
+The model was calibrated so a regular 11 pm to 7 am sleeper falls asleep before midnight; the stock settings put
+sleep about two hours late, which would have told students to stay up later.
+
+**Stack:** Python, FastAPI, NumPy, the `circadian` package; plain HTML, CSS and JavaScript with an SVG dial.
+Hosted free on Vercel. Tests: `python -m pytest tests`.
+
+## Limits, honestly
+
+- Light is estimated (bright days, dim evenings), not measured, so every time is a guide.
+- One week is not much. Confidence is shown as low under ten nights.
+- Twin is a wellness tool, not medical advice.
+
+## AI tools and APIs used
+
+- **Claude Code** (Anthropic) helped design and write this project.
+- **Claude API coach:** `coach.py` has a Claude-powered coach and a parser for very messy logs, with structured
+  output and an automatic fallback. It is **switched off in the free demo** (no paid API key); the demo uses the
+  rule-based coach and parser. Set `TWIN_AI=1` and `ANTHROPIC_API_KEY` to switch it on.
+- **APIs and data:** the `circadian` package (Arcascope) and the Skeldon 2023 model. No user data is stored.
+
+## Run it locally
+
+```bash
+pip install -r requirements.txt
+uvicorn api:app --reload
+```
+
+Then open http://localhost:8000.

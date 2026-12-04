@@ -1,7 +1,7 @@
 """Claude helpers for Twin: a plain-English coach, and a parser for messy sleep logs.
 
-Both return None when no key is set or the call fails, so the app falls back to
-the rule-based coach and the regex parser.
+Off by default. Set TWIN_AI=1 and ANTHROPIC_API_KEY to switch it on. When off, or when a
+call fails, both return None and the app uses the rule-based coach and the regex parser.
 """
 import json
 import os
@@ -18,7 +18,7 @@ last_error = None  # shown on /api/health, never includes the key
 
 
 def enabled():
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return os.environ.get("TWIN_AI") == "1" and bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
 def _get_client():
