@@ -24,7 +24,8 @@ def enabled():
 def _get_client():
     global _client
     if _client is None:
-        _client = anthropic.Anthropic(timeout=25.0, max_retries=1)
+        key = os.environ["ANTHROPIC_API_KEY"].strip().strip('"').strip()  # pasted keys often carry spaces or quotes
+        _client = anthropic.Anthropic(api_key=key, timeout=25.0, max_retries=1)
     return _client
 
 
