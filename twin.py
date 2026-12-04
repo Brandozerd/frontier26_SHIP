@@ -40,6 +40,9 @@ def parse_log(text):
             continue
         day = next((d for d in DAYS if re.search(rf"\b{d}", line)), None)
         times = re.findall(TIME, re.sub(r"\b(mon|tue|wed|thu|fri|sat|sun)\w*", "", line))
+        if not times and not day and nights:  # a trailing note like ", alarm" belongs to the night before
+            nights[-1]["alarm"] |= "alarm" in line
+            continue
         if len(times) < 2:
             raise ParseError(raw.strip(), "Need a bedtime and a wake time")
         bed = _hour(*times[0], is_bed=True)
