@@ -84,6 +84,8 @@ Do this first so the synthesis does not simply mirror the external voices.
 
 ### 4. Launch three independent voices in parallel
 
+Launch each voice with `model: "sonnet"` (cost control for this project: strong enough to argue a role, far cheaper than the main model).
+
 Each subagent gets:
 - the decision question
 - compact context if needed

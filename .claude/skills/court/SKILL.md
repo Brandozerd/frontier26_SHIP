@@ -91,6 +91,10 @@ Every phase works the same way:
    - `subagent_type`: `general-purpose`
    - `description`: `court <job id>`
    - `prompt`: `Read <brief path> and follow it exactly. It is your whole brief.`
+   - `model` (cost control, added for this project): `sonnet` for `prosecution`, `defense` and
+     `judge` (they argue and reason, quality matters); `haiku` for every `juror-NN` (one vote and one
+     line each, a cheap model does this well). If a haiku juror fails its check twice, retry it once
+     on `sonnet` before writing `NO VOTE`.
 
    Wait until every agent in the wave has replied before you launch the next wave.
 3. After the last wave, run `COURT next`. If an output is missing it sends you back to the same phase,
