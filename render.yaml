@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: twin
+    runtime: python
+    plan: free
+    branch: claude/wonderful-cori-5rqsfu
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/sample
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: ANTHROPIC_API_KEY
+        sync: false   # Render asks for it at setup; never committed
