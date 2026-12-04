@@ -1,3 +1,4 @@
 circadian==1.0.3
 fastapi
 uvicorn
+anthropic>=2.17

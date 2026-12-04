@@ -127,10 +127,29 @@ function renderResults(r) {
     return tr;
   }));
   $("coach").innerHTML = coachText(r);
-  $("confidence").textContent = `Confidence: ${r.confidence}. Based on ${r.nights.length} nights, with light estimated. Log more nights to sharpen it.`;
+  setConfidence(r, false);
   [...results.children].forEach((c, i) => c.style.setProperty("--i", i));
   results.hidden = false;
   results.dataset.reveal = "";
+}
+
+function setConfidence(r, ai) {
+  $("confidence").textContent = `Confidence: ${r.confidence}. Based on ${r.nights.length} nights, with light estimated.` +
+    (ai ? " Written by Claude from your twin’s numbers." : " Log more nights to sharpen it.");
+}
+
+let coachRun = 0;
+async function askClaude(r) {
+  const run = ++coachRun, box = $("coach");
+  box.setAttribute("aria-busy", "true");
+  try {
+    const res = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r) });
+    const { paragraphs } = res.ok ? await res.json() : {};
+    if (run !== coachRun || !paragraphs) return;
+    box.replaceChildren(...paragraphs.map((t) => Object.assign(document.createElement("p"), { textContent: t })));
+    setConfidence(r, true);
+  } catch { /* keep the rule-based coach */ }
+  finally { if (run === coachRun) box.removeAttribute("aria-busy"); }
 }
 
 function setError(msg) {
@@ -168,6 +187,7 @@ async function build() {
     }
     drawFull(data);
     renderResults(data);
+    askClaude(data);
   } catch {
     setError("Twin could not reach the model. Check your connection and try again.");
   } finally {

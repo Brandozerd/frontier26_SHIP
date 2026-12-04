@@ -1,4 +1,5 @@
-"""Twin web app: FastAPI serving the page and one endpoint."""
+"""Twin web app: FastAPI serving the page and the API."""
+import json
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -6,6 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import coach
 import twin
 
 WEB = Path(__file__).parent / "web"
@@ -23,8 +25,17 @@ def build_twin(body: LogIn):
     try:
         nights = twin.parse_log(body.text)
     except twin.ParseError as e:
-        raise HTTPException(422, {"why": e.why, "line": e.line})
+        nights = coach.parse_log(body.text)  # Claude reads messy logs; None without a key
+        if not nights:
+            raise HTTPException(422, {"why": e.why, "line": e.line})
     return twin.analyze(nights, alarm=body.alarm, need=body.need)
+
+
+@app.post("/api/coach")
+def ai_coach(results: dict):
+    if len(json.dumps(results)) > 20000:
+        raise HTTPException(413, "Too large")
+    return {"paragraphs": coach.coach(results)}
 
 
 @app.get("/api/sample")
