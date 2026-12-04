@@ -1,0 +1,109 @@
+"""Twin: turns a plain-text sleep log into body-clock results, using engine.py."""
+import copy
+import re
+
+import engine
+
+DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+FREE_NIGHTS = {"fri", "sat"}  # no school the next morning
+TIME = r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?"
+
+
+class ParseError(ValueError):
+    def __init__(self, line, why):
+        super().__init__(f"{why}: \"{line}\"")
+        self.line, self.why = line, why
+
+
+def _hour(h, m, ampm, is_bed):
+    h = int(h) + (int(m) / 60 if m else 0)
+    ampm = ampm or None
+    if ampm == "pm" and h < 12:
+        h += 12
+    elif ampm == "am" and h >= 12:
+        h -= 12
+    elif ampm is None and is_bed:
+        if 12 <= h < 13:
+            h -= 12          # "12:30" at bedtime means just after midnight
+        elif 6 <= h < 12:
+            h += 12          # "11" at bedtime means 11pm
+    return h % 24
+
+
+def parse_log(text):
+    """Lines like 'mon bed 1:30 woke 6 alarm' or 'sun 9 bed to 5'. Returns a list of night dicts."""
+    nights = []
+    for raw in re.split(r"[\n,;]+", text.lower()):
+        line = raw.strip()
+        if not line:
+            continue
+        day = next((d for d in DAYS if re.search(rf"\b{d}", line)), None)
+        times = re.findall(TIME, re.sub(r"\b(mon|tue|wed|thu|fri|sat|sun)\w*", "", line))
+        if len(times) < 2:
+            raise ParseError(raw.strip(), "Need a bedtime and a wake time")
+        bed = _hour(*times[0], is_bed=True)
+        wake = _hour(*times[1], is_bed=False)
+        nights.append({"day": day, "bed": bed, "wake": wake, "alarm": "alarm" in line})
+    if len(nights) < 3:
+        raise ParseError(text.strip()[:60], "Log at least three nights")
+    return nights
+
+
+def _duration(n):
+    return (n["wake"] - n["bed"]) % 24
+
+
+def _midsleep(n):
+    bed = n["bed"] if n["bed"] >= 12 else n["bed"] + 24
+    return (bed + _duration(n) / 2)  # hours after the evening's midnight-24
+
+
+def analyze(nights, alarm=6.0, need=8.5):
+    pairs = [(n["bed"], n["wake"]) for n in nights]
+    m, state, t_end, trace = engine.simulate(pairs)
+    dlmos = engine.dlmo_hours(m, trace)
+    dlmo = dlmos[-1] if dlmos else None
+    dlmo = None if dlmo is None else round(float(dlmo), 2)
+    temp_low = None if dlmo is None else round((dlmo + m.cbt_to_dlmo) % 24, 2)
+
+    durations = [_duration(n) for n in nights]
+    last7 = durations[-7:]
+    debt = sum(max(0.0, need - d) for d in last7)
+
+    free = [_midsleep(n) for n in nights if n["day"] in FREE_NIGHTS]
+    school = [_midsleep(n) for n in nights if n["day"] and n["day"] not in FREE_NIGHTS]
+    jetlag = (sum(free) / len(free) - sum(school) / len(school)) if free and school else None
+
+    rows = []
+    for bed in [21, 21.5, 22, 22.5, 23, 23.5, 0, 0.5, 1]:
+        r = engine.what_if(copy.deepcopy(m), state.copy(), t_end, bed)
+        if r["latency_min"] is None:
+            continue
+        asleep = (bed + r["latency_min"] / 60) % 24
+        slept = min(r["slept_h"], (alarm - asleep) % 24)
+        rows.append({"bed": bed, "asleep": round(asleep, 2), "latency_min": r["latency_min"],
+                     "natural_wake": None if r["wake"] is None else float(r["wake"]), "slept_h": round(float(slept), 2),
+                     "alarm_cuts": r["wake"] is not None and (r["wake"] - alarm) % 24 < 12})
+    best = max(rows, key=lambda r: (r["slept_h"], -r["latency_min"])) if rows else None
+
+    return {
+        "nights": [dict(n, slept_h=round(_duration(n), 2)) for n in nights],
+        "melatonin_onset": dlmo, "temp_low": temp_low,
+        "debt_h": round(debt, 1), "need_h": need, "avg_h": round(sum(last7) / len(last7), 2),
+        "social_jetlag_h": None if jetlag is None else round(jetlag, 1),
+        "alarm": alarm, "tonight": rows, "best": best,
+        "confidence": "low" if len(nights) < 10 else "medium",
+    }
+
+
+SAMPLE = """mon bed 12:30 woke 6:30 alarm
+tue bed 1 woke 6:30 alarm
+wed bed 11:30 woke 6:30 alarm
+thu bed 12:30 woke 6:30 alarm
+fri bed 2 woke 10:30
+sat bed 2:30 woke 11
+sun bed 11 woke 6:30 alarm"""
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(analyze(parse_log(SAMPLE)), indent=1)[:2500])

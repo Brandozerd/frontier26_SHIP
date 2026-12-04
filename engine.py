@@ -1,4 +1,4 @@
-"""Body Clock Autopilot engine: one model (Skeldon23 from the `circadian` package).
+"""Twin engine: one model (Skeldon23 from the `circadian` package).
 
 The model has a body clock (driven by light) and sleep pressure H. It falls asleep when
 H rises above an upper threshold and wakes when H drops below a lower one; both thresholds
@@ -12,6 +12,15 @@ from circadian.models import CircadianModel, Skeldon23
 
 DT = 0.1  # hours per step
 DAY_LUX, EVENING_LUX = 1000.0, 150.0  # shortcut: assumed light, upgrade to user-entered light later
+
+
+# Calibrated so a regular 23:00-07:00 sleeper is predicted to fall asleep ~22:50 and wake ~07:00
+# under the assumed light above (defaults put sleep onset ~2h late). Recalibrate when light is measured.
+PARAMS = dict(Skeldon23().parameters, tauc=24.0, H0=14.0, mu=20.5)
+
+
+def new_model():
+    return Skeldon23(dict(PARAMS))
 
 
 def awake_lux(hour_of_day):
@@ -49,7 +58,7 @@ def simulate(nights, burn_in_days=14):
     log = [(avg_bed, avg_wake)] * burn_in_days + list(nights)
     hours = 24 * (len(log) + 1)
     mask = asleep_mask(log, hours)
-    m = Skeldon23()
+    m = new_model()
     state = m._default_initial_condition.copy()
     trace = []
     t_end = 24 * len(log) + log[-1][1]  # stop at the last real wake-up

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twin: your body clock, built from your week</title>
+  <meta name="description" content="Log a week of sleep and Twin models your body clock, then shows when tonight’s sleep will actually come.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght,CRSV,SHRP@200..500,0,0..100&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="container bar__in">
+      <a class="wordmark" href="/" aria-label="Twin, home">Twin</a>
+      <a class="bar__link" href="#how">How it works</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="work" aria-labelledby="title">
+      <div class="work__log">
+        <h1 id="title">Your body clock, built from your week</h1>
+        <p class="lead">Log your nights. Twin models when your body is ready to sleep.</p>
+
+        <form class="log" id="log" novalidate>
+          <div class="field">
+            <label for="nights">Your nights</label>
+            <textarea id="nights" name="nights" class="input input--area" rows="7" spellcheck="false"
+                      autocomplete="off" aria-describedby="nights-help"
+                      placeholder="mon bed 12:30 woke 6:30 alarm&#10;tue bed 1 woke 6:30 alarm&#10;fri bed 2 woke 10:30"></textarea>
+            <p class="help" id="nights-help">One night a line: the day, when you went to bed, when you woke.</p>
+          </div>
+
+          <div class="log__row">
+            <div class="field">
+              <label for="alarm">School alarm</label>
+              <input id="alarm" name="alarm" class="input" type="time" value="06:30" required>
+            </div>
+            <div class="field">
+              <label for="need">Sleep you need</label>
+              <select id="need" name="need" class="input">
+                <option value="8">8 hours</option>
+                <option value="8.5" selected>8.5 hours</option>
+                <option value="9">9 hours</option>
+                <option value="9.5">9.5 hours</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="log__actions">
+            <button class="btn" type="submit" id="build">Build my twin</button>
+            <button class="btn btn--line" type="button" id="sample">Try a sample week</button>
+          </div>
+        </form>
+      </div>
+
+      <figure class="dial ticks" id="dial" aria-live="polite" data-state="empty">
+        <svg viewBox="-90 0 660 480" role="img" aria-labelledby="dial-title" id="dial-svg">
+          <title id="dial-title">A 24 hour clock of your sleep</title>
+        </svg>
+        <figcaption class="dial__caption" id="dial-caption">Log three or more nights to draw your clock.</figcaption>
+      </figure>
+    </section>
+
+    <section class="results" id="results" hidden aria-labelledby="results-title">
+      <h2 id="results-title" class="visually-hidden">Your results</h2>
+
+      <dl class="stats">
+        <div class="stat">
+          <dt>Sleep debt this week</dt>
+          <dd class="num" id="s-debt"></dd>
+          <p class="stat__note" id="s-debt-note"></p>
+        </div>
+        <div class="stat">
+          <dt>Weekend jet lag</dt>
+          <dd class="num" id="s-jetlag"></dd>
+          <p class="stat__note">How far your weekend sleep drifts from school nights.</p>
+        </div>
+        <div class="stat">
+          <dt>Your body’s evening</dt>
+          <dd class="num" id="s-dlmo"></dd>
+          <p class="stat__note">When melatonin starts, as modelled.</p>
+        </div>
+      </dl>
+
+      <div class="split">
+        <div class="tonight">
+          <h2>If you go to bed at</h2>
+          <table class="table">
+            <thead>
+              <tr><th scope="col">In bed</th><th scope="col">Asleep by</th><th scope="col">Sleep before alarm</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="coach">
+          <h2>What your twin sees</h2>
+          <div class="coach__text" id="coach"></div>
+          <p class="confidence" id="confidence"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <p>Twin replays your nights through a published model of the human body clock and sleep pressure (Skeldon and colleagues, 2023), run with the open-source circadian package. It then asks the model what happens if you go to bed at each time tonight.</p>
+      <p>Light is estimated, not measured, so treat every time as a guide. Twin is a wellness tool, not medical advice.</p>
+    </section>
+  </main>
+
+  <footer class="foot container">
+    <p>Built for FRONTIER//26. Not medical advice.</p>
+    <a href="https://github.com/brandozerd/frontier26_SHIP">Source</a>
+  </footer>
+
+  <noscript><p class="container">Twin needs JavaScript to build your clock.</p></noscript>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Vantage (deal 1/3, seed twin-digital-twin-body-5661·aa601901·2026-12-04·r0)
+ * nav: top bar, wordmark and one link · signature: the 24 hour body-clock dial, tonight lit in lime · states: empty, loading, error, full · vantage: object/steel
+ * axes: dark/grotesk-sans/chromatic-lime · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P, a clock tool can read as neutral; the coach states one arguable claim per week (your alarm lands near your low point) */
+@import url("./tokens.css");
+@import url("./base.css");
+
+:root {
+  --dial-max: 40rem;
+  --log-max: 30rem;
+  --night: var(--point-mid);
+  --night-faint: var(--point-lo);
+}
+
+h1, h2, h3 { font-variation-settings: "SHRP" 100; }
+body { font-weight: 300; font-variation-settings: "SHRP" 0; font-size: 1.0625rem; line-height: 1.6; color: var(--color-ink-2); }
+h1 { color: var(--color-ink); font-size: var(--text-3xl); line-height: 1.05; max-width: 16ch; }
+h2 { color: var(--color-ink); font-size: var(--text-xl); }
+.lead { margin-top: var(--space-md); color: var(--color-ink-2); }
+.num { font-variant-numeric: tabular-nums; font-weight: 400; }
+.num .u { color: var(--color-muted); font-size: 0.6em; margin-left: 0.15em; }
+
+/* Bar */
+.bar { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.bar__in { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.wordmark { color: var(--color-ink); font: 400 var(--text-lg)/1 var(--font-display); letter-spacing: var(--tracking-display); text-decoration: none; font-variation-settings: "SHRP" 100; }
+.bar__link { color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: none; padding: var(--space-xs) 0; transition: color var(--dur-short) var(--ease-out); }
+.bar__link:hover { color: var(--color-ink); text-decoration: underline; }
+
+/* Work area */
+.work { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: start; padding-block: var(--space-2xl); }
+.work__log { max-width: var(--log-max); }
+.log { display: grid; gap: var(--space-lg); margin-top: var(--space-xl); }
+.log__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md); }
+.log__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.field { display: grid; gap: var(--space-xs); }
+.field label { color: var(--color-ink); font-size: var(--text-sm); font-weight: 400; }
+.help { min-height: 1lh; font-size: var(--text-sm); color: var(--color-muted); }
+.help[data-error] { color: var(--color-error); }
+
+.input { width: 100%; min-height: 44px; padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); font: 300 var(--text-md)/1.5 var(--font-body); outline: 2px solid transparent; outline-offset: -3px; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.input--area { min-height: 11rem; resize: vertical; font-variant-numeric: tabular-nums; }
+.input::placeholder { color: var(--color-muted); }
+.input:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-2); }
+.input[aria-invalid="true"] { border-color: var(--color-error); }
+.input:disabled { opacity: 0.55; cursor: not-allowed; }
+select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-muted) 50%), linear-gradient(135deg, var(--color-muted) 50%, transparent 50%); background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: var(--space-xl); }
+@media (hover: hover) { .input:hover:not(:focus-visible):not(:disabled) { background-color: var(--color-paper-3); } }
+
+.btn { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); font: 400 var(--text-md)/1 var(--font-body); cursor: pointer; white-space: nowrap; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: var(--color-accent-hi); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn--line { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule-2); }
+.btn--line:hover { background: var(--color-paper-2); }
+
+/* The dial, the signature */
+.ticks { position: relative; }
+.ticks::before { content: ""; position: absolute; inset: 0; pointer-events: none; border: var(--rule-hair) solid var(--color-rule-2); -webkit-mask: conic-gradient(at var(--tick) var(--tick), transparent 75%, var(--color-ink) 0) 0 0 / calc(100% - var(--tick)) calc(100% - var(--tick)); mask: conic-gradient(at var(--tick) var(--tick), transparent 75%, var(--color-ink) 0) 0 0 / calc(100% - var(--tick)) calc(100% - var(--tick)); }
+.dial { margin: 0; padding: var(--space-xl); display: grid; gap: var(--space-md); justify-items: center; }
+.dial svg { width: 100%; max-width: var(--dial-max); height: auto; }
+.dial__caption { font-size: var(--text-sm); color: var(--color-muted); text-align: center; max-width: 40ch; min-height: 1lh; }
+.dial .face { fill: none; stroke: var(--color-rule); stroke-width: 1; }
+.dial .hour { stroke: var(--color-rule-2); stroke-width: 1; }
+.dial .hour-label { fill: var(--color-muted); font: 400 var(--text-sm) var(--font-body); font-variant-numeric: tabular-nums; }
+.dial .night { fill: none; stroke: var(--night); stroke-width: 6; stroke-linecap: round; opacity: 0.85; }
+.dial .night--free { stroke: var(--night-faint); }
+.dial .tonight { fill: none; stroke: var(--color-accent); stroke-width: 6; stroke-linecap: round; }
+.dial .marker { stroke: var(--color-ink-2); stroke-width: 1; }
+.dial .marker-dot { fill: var(--color-ink); }
+.dial .marker-label { fill: var(--color-ink-2); font: 400 var(--text-sm) var(--font-body); }
+.dial .center-fig { fill: var(--color-ink); font: 200 3rem var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-display); }
+.dial .center-label { fill: var(--color-muted); font: 400 var(--text-sm) var(--font-body); }
+.dial .skeleton { fill: none; stroke: var(--color-paper-3); stroke-width: 6; }
+.dial[data-state="loading"] svg { opacity: 0.6; }
+
+/* Results */
+.results { display: grid; gap: var(--space-2xl); padding-bottom: var(--space-2xl); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.stat { padding: var(--space-lg) var(--space-lg) 0; border-left: var(--rule-hair) solid var(--color-rule); display: grid; gap: var(--space-xs); align-content: start; }
+.stat:first-child { padding-left: 0; border-left: 0; }
+.stat:last-child { padding-right: 0; }
+.stat dt { color: var(--color-ink-2); font-size: var(--text-sm); white-space: nowrap; }
+.stat dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--color-ink); font-size: var(--text-3xl); font-weight: 200; line-height: 1.1; }
+.stat__note { font-size: var(--text-sm); color: var(--color-muted); max-width: 32ch; }
+
+.split { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: start; }
+.tonight, .coach { display: grid; gap: var(--space-lg); }
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th { text-align: left; font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); padding: var(--space-xs) var(--space-sm) var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule-2); white-space: nowrap; }
+.table td { padding: var(--space-sm) var(--space-sm) var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-ink-2); }
+.table tr[data-best] td { color: var(--color-ink); }
+.table tr[data-best] td:first-child { box-shadow: inset 2px 0 0 var(--color-accent); padding-left: var(--space-sm); }
+.best-tag { margin-left: var(--space-xs); color: var(--color-accent); font-size: var(--text-sm); }
+.coach__text { display: grid; gap: var(--space-md); }
+.coach__text p { max-width: 60ch; }
+.coach__text strong { color: var(--color-ink); font-weight: 400; }
+.confidence { font-size: var(--text-sm); color: var(--color-muted); }
+
+.how { display: grid; gap: var(--space-md); padding-block: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
+.how p { max-width: 65ch; }
+
+.foot { display: flex; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+.foot a { color: var(--color-ink-2); }
+.foot a:hover { color: var(--color-ink); }
+
+/* Reveal, once, on results */
+.results[data-reveal] > * { opacity: 0; transform: translateY(8px); animation: rise var(--dur-long) var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes rise { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .results[data-reveal] > * { opacity: 1; transform: none; animation: none; } }
+
+@media (max-width: 60rem) {
+  .work { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); padding-block: var(--space-xl); }
+  .work__log { max-width: none; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: minmax(0, 1fr); }
+  .stat { padding: var(--space-md) 0; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); }
+  .stat:first-child { border-top: 0; }
+  .dial { padding: var(--space-md); }
+}
