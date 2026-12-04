@@ -134,10 +134,64 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .foot a { color: var(--color-ink-2); }
 .foot a:hover { color: var(--color-ink); }
 
+/* Now hand and the sample dial */
+.dial .now__hand { stroke: var(--color-ink-2); stroke-width: 1; stroke-dasharray: 2 4; }
+.dial .now__dot { fill: var(--color-ink); }
+.dial[data-state="demo"] .night, .dial[data-state="demo"] .tonight-arc, .dial[data-state="demo"] .marker-group,
+.dial[data-state="demo"] .center-fig, .dial[data-state="demo"] .center-label { opacity: 0.45; }
+.dial[data-state="demo"] .night { stroke-dasharray: 1; animation: draw 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.dial[data-state="demo"] .tonight-arc { stroke-dasharray: 1; animation: draw 1100ms var(--ease-out) 450ms both; }
+
+/* Check-in */
+.checkin { margin-top: var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-md); }
+.checkin summary { cursor: pointer; color: var(--color-ink); min-height: 44px; display: flex; align-items: center; border-radius: var(--radius-card); }
+.checkin summary:hover { color: var(--color-accent); }
+.checkin summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.checkin__form { display: grid; gap: var(--space-md); padding-top: var(--space-md); }
+.checkin__form .btn { justify-self: start; }
+.log__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Body time */
+.bodytime { display: grid; gap: var(--space-xs); }
+.bodytime__line { color: var(--color-ink); font: 300 var(--text-xl)/1.25 var(--font-display); max-width: 30ch; overflow-wrap: break-word; }
+.bodytime__sub { font-size: var(--text-sm); color: var(--color-muted); max-width: 60ch; font-variant-numeric: tabular-nums; }
+
+/* History */
+.history { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: start; padding-block: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
+.history__cal, .history__pattern { display: grid; gap: var(--space-md); align-content: start; }
+.history__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.month { display: flex; align-items: center; gap: var(--space-sm); }
+.month__name { min-width: 9ch; text-align: center; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.btn--icon { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2xs); }
+.cal__dow { font-size: var(--text-sm); color: var(--color-muted); text-align: center; padding-bottom: var(--space-xs); }
+.cal__day { display: grid; gap: var(--space-3xs); align-content: start; min-height: 3.5rem; padding: var(--space-xs); border: 0; border-radius: var(--radius-card); background: transparent; color: var(--color-ink-2); font: 300 var(--text-sm)/1.2 var(--font-body); font-variant-numeric: tabular-nums; text-align: left; }
+.cal__day--empty { color: var(--color-muted); opacity: 0.5; }
+button.cal__day { background: var(--color-paper-2); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+button.cal__day:hover { background: var(--color-paper-3); }
+button.cal__day:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button.cal__day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.cal__day[data-today] .cal__num { color: var(--color-accent); }
+.cal__num { color: var(--color-ink); }
+.cal__h { color: var(--color-muted); }
+.cal__bar { display: block; height: 3px; border-radius: 2px; background: var(--night); transform-origin: left; transform: scaleX(var(--f, 0)); }
+.cal__bar--ok { background: var(--color-accent); }
+.cal__detail { font-size: var(--text-sm); color: var(--color-ink-2); min-height: 2lh; max-width: 60ch; }
+.acto { width: 100%; height: auto; }
+.acto__grid { stroke: var(--color-rule); stroke-width: 1; }
+.acto__label { fill: var(--color-muted); font: 400 var(--text-sm) var(--font-body); font-variant-numeric: tabular-nums; }
+.acto__bar { stroke: var(--night); stroke-width: 10; stroke-linecap: round; }
+.acto__bar--free { stroke: var(--night-faint); }
+.acto__asleep { stroke: var(--color-accent); stroke-width: 2; stroke-linecap: round; }
+.knows { font-size: var(--text-sm); color: var(--color-ink-2); max-width: 60ch; }
+
 /* Reveal, once, on results */
 .results[data-reveal] > * { opacity: 0; transform: translateY(8px); animation: rise var(--dur-long) var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 80ms); }
 @keyframes rise { to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
+  .dial[data-state="demo"] .night, .dial[data-state="demo"] .tonight-arc { animation: none; stroke-dasharray: none; }
+  button.cal__day { transition: none; }
   .results[data-reveal] > *, .dial .night, .dial .tonight-arc, .dial .marker-group, .dial .center-fig, .dial .center-label, .dial .skeleton { opacity: 1; transform: none; animation: none; }
 }
 
@@ -151,4 +205,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
   .stat { padding: var(--space-md) 0; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); }
   .stat:first-child { border-top: 0; }
   .dial { padding: var(--space-md); }
+  .history { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .log__row--3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cal__day { min-height: 3rem; padding: var(--space-2xs); }
 }

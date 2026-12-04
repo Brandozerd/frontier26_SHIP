@@ -14,14 +14,28 @@ WEB = Path(__file__).parent / "web"
 app = FastAPI(title="Twin")
 
 
+class Night(BaseModel):
+    bed: float = Field(ge=0, lt=24)
+    wake: float = Field(ge=0, lt=24)
+    day: str | None = None
+    date: str | None = Field(None, max_length=10)
+    alarm: bool = False
+    asleep: float | None = Field(None, ge=0, lt=24)
+
+
 class LogIn(BaseModel):
-    text: str = Field(max_length=4000)
+    text: str = Field("", max_length=4000)
+    nights: list[Night] | None = Field(None, max_length=60)
     alarm: float = Field(6.5, ge=0, lt=24)
     need: float = Field(8.5, ge=5, le=11)
 
 
 @app.post("/api/twin")
 def build_twin(body: LogIn):
+    if body.nights is not None:
+        if len(body.nights) < 3:
+            raise HTTPException(422, {"why": "Log at least three nights", "line": ""})
+        return dict(twin.analyze([n.model_dump() for n in body.nights], alarm=body.alarm, need=body.need), ai=coach.enabled())
     try:
         nights = twin.parse_log(body.text)
     except twin.ParseError as e:
@@ -29,6 +43,14 @@ def build_twin(body: LogIn):
         if not nights:
             raise HTTPException(422, {"why": e.why, "line": e.line})
     return dict(twin.analyze(nights, alarm=body.alarm, need=body.need), ai=coach.enabled())
+
+
+@app.post("/api/parse")
+def parse(body: LogIn):
+    try:
+        return {"nights": twin.parse_log(body.text)}
+    except twin.ParseError as e:
+        raise HTTPException(422, {"why": e.why, "line": e.line})
 
 
 @app.post("/api/coach")

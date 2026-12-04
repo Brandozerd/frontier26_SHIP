@@ -98,7 +98,45 @@ def _midsleep(n):
     return (bed + _duration(n) / 2)  # hours after the evening's midnight-24
 
 
+REF_SCHEDULE = [(23.0, 7.0)] * 14  # a regular 11 pm to 7 am sleeper, the "local time" reference
+_ref_dlmo = None
+
+
+def reference_dlmo():
+    global _ref_dlmo
+    if _ref_dlmo is None:
+        m, _, _, trace = engine.simulate(REF_SCHEDULE)
+        _ref_dlmo = engine.dlmo_hours(m, trace)[-1]
+    return _ref_dlmo
+
+
+def checks(nights, alarm, last=7):
+    """For nights where the user said when they fell asleep, what did the model predict from the nights before?"""
+    out = []
+    for i, n in enumerate(nights):
+        if n.get("asleep") is None or i < 3:
+            continue
+        m, state, t_end, _ = engine.simulate([(x["bed"], x["wake"]) for x in nights[:i]])
+        r = _tonight(m, state, t_end, n["bed"], alarm)
+        if not r:
+            continue
+        gap = ((n["asleep"] - r["asleep"] + 12) % 24 - 12) * 60
+        out.append({"date": n.get("date"), "day": n.get("day"), "bed": n["bed"], "predicted": r["asleep"],
+                    "actual": n["asleep"], "gap_min": round(gap)})
+    return out[-last:]
+
+
+def _personalize(row, offset_min, alarm):
+    if not offset_min:
+        return row
+    asleep = (max(engine.evening(row["asleep"]) + offset_min / 60, engine.evening(row["bed"]))) % 24
+    slept = max(0.0, min(row["slept_h"] + (engine.evening(row["asleep"]) - engine.evening(asleep)), (alarm - asleep) % 24))
+    return dict(row, asleep=round(asleep, 2), latency_min=round((engine.evening(asleep) - engine.evening(row["bed"])) * 60),
+                slept_h=round(slept, 2))
+
+
 def analyze(nights, alarm=6.0, need=8.5):
+    nights = nights[-21:]
     pairs = [(n["bed"], n["wake"]) for n in nights]
     m, state, t_end, trace = engine.simulate(pairs)
     dlmos = engine.dlmo_hours(m, trace)
@@ -114,7 +152,10 @@ def analyze(nights, alarm=6.0, need=8.5):
     school = [_midsleep(n) for n in nights if n["day"] and n["day"] not in FREE_NIGHTS]
     jetlag = (sum(free) / len(free) - sum(school) / len(school)) if free and school else None
 
-    rows = [r for r in (_tonight(m, state, t_end, (21 + q / 4) % 24, alarm) for q in range(17)) if r]
+    checked = checks(nights, alarm)
+    offset = round(sum(c["gap_min"] for c in checked) / len(checked)) if len(checked) >= 3 else None
+    rows = [_personalize(r, offset, alarm) for r in
+            (_tonight(m, state, t_end, (21 + q / 4) % 24, alarm) for q in range(17)) if r]
     best = max(rows, key=lambda r: (r["slept_h"], -r["latency_min"])) if rows else None
     last_day = next((n["day"] for n in reversed(nights) if n["day"]), None)
 
@@ -125,6 +166,8 @@ def analyze(nights, alarm=6.0, need=8.5):
         "social_jetlag_h": None if jetlag is None else round(jetlag, 1),
         "alarm": alarm, "tonight": rows, "best": best,
         "plan": plan(m, state, t_end, pairs, last_day, alarm, need, best),
+        "body_offset_h": None if dlmo is None else round(float(dlmo - reference_dlmo()), 1),
+        "checks": checked, "personal_offset_min": offset,
         "confidence": "low" if len(nights) < 10 else "medium",
     }
 

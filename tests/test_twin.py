@@ -54,3 +54,33 @@ def test_reset_plan_moves_the_clock_earlier():
     assert p["nights"][-1]["bed"] == p["target_bed"] == 22.0
     assert p["plan"]["melatonin_onset"] < p["usual"]["melatonin_onset"]
     assert p["plan"]["asleep"] <= p["usual"]["asleep"]
+
+
+def _dated(asleep_late_min=45):
+    nights = []
+    for k in range(10):
+        n = {"bed": 23.5, "wake": 6.5, "alarm": True, "date": f"2026-11-{10 + k}", "day": None}
+        if k >= 4:
+            n["asleep"] = (23.5 + asleep_late_min / 60) % 24
+        nights.append(n)
+    return nights
+
+
+def test_checks_compare_prediction_with_what_you_said():
+    out = twin.checks(_dated(), alarm=6.5)
+    assert out and all(set(c) >= {"date", "predicted", "actual", "gap_min"} for c in out)
+
+
+def test_late_sleeper_gets_a_later_personal_offset():
+    early = twin.analyze(_dated(0), alarm=6.5)
+    late = twin.analyze(_dated(90), alarm=6.5)
+    assert late["personal_offset_min"] > early["personal_offset_min"]
+    assert late["best"]["asleep"] != early["best"]["asleep"] or late["tonight"] != early["tonight"]
+
+
+def test_api_accepts_dated_nights():
+    from fastapi.testclient import TestClient
+    import api
+    r = TestClient(api.app).post("/api/twin", json={"nights": _dated(), "alarm": 6.5, "need": 8.5})
+    assert r.status_code == 200
+    assert "body_offset_h" in r.json() and r.json()["checks"]

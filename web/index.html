@@ -54,6 +54,29 @@
             <button class="btn btn--line" type="button" id="sample">Try a sample week</button>
           </div>
         </form>
+
+        <details class="checkin" id="checkin-box">
+          <summary>Log last night</summary>
+          <form class="checkin__form" id="checkin" novalidate>
+            <div class="log__row">
+              <div class="field">
+                <label for="ci-date">Night of</label>
+                <input id="ci-date" class="input" type="date" required>
+              </div>
+              <div class="field">
+                <label for="ci-alarm">Woke by</label>
+                <select id="ci-alarm" class="input"><option value="1">An alarm</option><option value="0">Myself</option></select>
+              </div>
+            </div>
+            <div class="log__row log__row--3">
+              <div class="field"><label for="ci-bed">In bed</label><input id="ci-bed" class="input" type="time" value="23:00" required></div>
+              <div class="field"><label for="ci-asleep">Fell asleep</label><input id="ci-asleep" class="input" type="time"></div>
+              <div class="field"><label for="ci-wake">Woke up</label><input id="ci-wake" class="input" type="time" value="06:30" required></div>
+            </div>
+            <p class="help">Fell asleep is a guess, and optional. It’s how Twin learns you.</p>
+            <button class="btn" type="submit">Save the night</button>
+          </form>
+        </details>
       </div>
 
       <figure class="dial ticks" id="dial" aria-live="polite" data-state="empty">
@@ -71,6 +94,11 @@
 
     <section class="results" id="results" hidden aria-labelledby="results-title">
       <h2 id="results-title" class="visually-hidden">Your results</h2>
+
+      <div class="bodytime" id="bodytime-box">
+        <p class="bodytime__line" id="bodytime"></p>
+        <p class="bodytime__sub" id="bodytime-sub"></p>
+      </div>
 
       <dl class="stats">
         <div class="stat">
@@ -135,6 +163,26 @@
           <p class="help">Simulated with the same model as your clock. A guide, not a promise.</p>
         </div>
       </section>
+    </section>
+
+    <section class="history" id="history" hidden aria-labelledby="history-title">
+      <div class="history__cal">
+        <div class="history__head">
+          <h2 id="history-title">Your sleep calendar</h2>
+          <div class="month">
+            <button class="btn btn--line btn--icon" type="button" id="cal-prev" aria-label="Previous month"><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+            <p class="month__name" id="cal-name" aria-live="polite"></p>
+            <button class="btn btn--line btn--icon" type="button" id="cal-next" aria-label="Next month"><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+          </div>
+        </div>
+        <div class="cal" id="cal" aria-labelledby="cal-name"></div>
+        <p class="cal__detail" id="cal-detail" aria-live="polite">Pick a night to see it.</p>
+      </div>
+      <div class="history__pattern">
+        <h2>Your pattern</h2>
+        <svg class="acto" id="acto" role="img" aria-labelledby="acto-title"><title id="acto-title">Your last nights, each a bar from bed to wake</title></svg>
+        <p class="knows" id="knows"></p>
+      </div>
     </section>
 
     <section class="how" id="how" aria-labelledby="how-title">

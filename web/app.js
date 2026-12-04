@@ -45,6 +45,7 @@ function drawFace() {
     const [x, y] = pt(+h, FACE + 20);
     svg.append(el("text", { class: "hour-label", x, y: y + 4, "text-anchor": "middle" }, t));
   }
+  drawNow();
 }
 
 function drawEmpty() {
@@ -224,6 +225,7 @@ function renderResults(r) {
       `<td>${clock(t.asleep)}</td><td>${hours(t.slept_h)}</td>`;
     return tr;
   }));
+  renderBodyTime(r);
   $("coach").innerHTML = coachText(r);
   setConfidence(r, false);
   if (r.plan) renderPlan(r);
@@ -256,8 +258,7 @@ function setError(msg) {
   help.dataset.error = "";
   nightsEl.setAttribute("aria-invalid", "true");
   nightsEl.focus();
-  loadLog();
-drawEmpty();
+  drawEmpty();
   caption.textContent = "Fix the highlighted line and build again.";
 }
 function clearError() {
@@ -266,43 +267,266 @@ function clearError() {
   nightsEl.removeAttribute("aria-invalid");
 }
 
+/* History: every night you log, by date, on this device only */
+const HIST = "twin.history", DOW = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fromIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const yesterday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 1); return d; };
+const sleptH = (n) => ((n.wake - n.bed) % 24 + 24) % 24;
+let history = {};
+function loadHistory() { try { history = JSON.parse(localStorage.getItem(HIST)) || {}; } catch { history = {}; } }
+function saveHistory() { try { localStorage.setItem(HIST, JSON.stringify(history)); } catch {} }
+const historyDates = () => Object.keys(history).sort();
+
+function assignDates(nights) {
+  const end = yesterday(), last = nights[nights.length - 1];
+  if (last.day) while (DOW[end.getDay()] !== last.day) end.setDate(end.getDate() - 1);
+  return nights.map((n, k) => {
+    const d = new Date(end); d.setDate(end.getDate() - (nights.length - 1 - k));
+    return { date: iso(d), bed: n.bed, wake: n.wake, alarm: !!n.alarm };
+  });
+}
+
+function alarmHours() { const [hh, mm] = $("alarm").value.split(":").map(Number); return hh + (mm || 0) / 60; }
+const toHours = (v) => { if (!v) return null; const [h, m] = v.split(":").map(Number); return h + m / 60; };
+
+async function post(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return [res, await res.json()];
+}
+
+function busy(on) {
+  buildBtn.disabled = on;
+  buildBtn.textContent = on ? "Building…" : "Build my twin";
+  on ? buildBtn.setAttribute("aria-busy", "true") : buildBtn.removeAttribute("aria-busy");
+}
+
+function show(data, demo) {
+  drawFull(data);
+  renderResults(data);
+  if (!demo) renderHistory(data);
+  if (data.ai) askClaude(data);
+}
+
+async function analyzeHistory() {
+  const nights = historyDates().slice(-21).map((d) => {
+    const n = history[d], m24 = (h) => ((h % 24) + 24) % 24;
+    return { ...n, bed: m24(n.bed), wake: m24(n.wake), ...(n.asleep != null && { asleep: m24(n.asleep) }), date: d, day: DOW[fromIso(d).getDay()] };
+  });
+  if (nights.length < 3) return false;
+  drawLoading();
+  const [res, data] = await post("/api/twin", { nights, alarm: alarmHours(), need: Number($("need").value) });
+  if (!res.ok) throw new Error("model");
+  show(data, false);
+  return true;
+}
+
+let sampleText = null;
+async function getSample() {
+  if (sampleText == null) sampleText = (await (await fetch("/api/sample")).json()).text;
+  return sampleText;
+}
+
 async function build() {
   clearError();
   const text = nightsEl.value.trim();
   if (!text) return setError("Add at least three nights, one a line.");
-  const [hh, mm] = $("alarm").value.split(":").map(Number);
-  buildBtn.setAttribute("aria-busy", "true");
-  buildBtn.disabled = true;
-  buildBtn.textContent = "Building…";
+  busy(true);
   drawLoading();
   try {
-    const res = await fetch("/api/twin", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, alarm: hh + (mm || 0) / 60, need: Number($("need").value) }),
-    });
-    const data = await res.json();
+    if (text === (await getSample()).trim()) {
+      const [res, data] = await post("/api/twin", { text, alarm: alarmHours(), need: Number($("need").value) });
+      if (!res.ok) throw new Error("model");
+      return show(data, true);
+    }
+    const [res, data] = await post("/api/parse", { text });
     if (!res.ok) {
       const d = data.detail || {};
       return setError(d.why ? `${d.why}: “${d.line}”.` : "Twin could not read that log. Check one night a line.");
     }
+    if (data.nights.length < 3) return setError("Add at least three nights, one a line.");
+    for (const n of assignDates(data.nights)) history[n.date] = { ...history[n.date], ...n };
+    saveHistory();
     saveLog();
-    drawFull(data);
-    renderResults(data);
-    if (data.ai) askClaude(data);
+    await analyzeHistory();
   } catch {
     setError("Twin could not reach the model. Check your connection and try again.");
   } finally {
-    buildBtn.removeAttribute("aria-busy");
-    buildBtn.disabled = false;
-    buildBtn.textContent = "Build my twin";
+    busy(false);
   }
+}
+
+$("checkin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const date = $("ci-date").value, bed = toHours($("ci-bed").value), wake = toHours($("ci-wake").value);
+  if (!date || bed == null || wake == null) return;
+  const night = { bed, wake, alarm: $("ci-alarm").value === "1" };
+  const asleep = toHours($("ci-asleep").value);
+  if (asleep != null) night.asleep = asleep;
+  history[date] = night;
+  saveHistory();
+  $("checkin-box").open = false;
+  try {
+    if (!(await analyzeHistory())) {
+      caption.textContent = `Saved. ${3 - historyDates().length} more night${historyDates().length === 2 ? "" : "s"} to draw your clock.`;
+    }
+  } catch { caption.textContent = "Saved. Twin could not reach the model just now."; }
+});
+
+/* The now hand */
+function drawNow() {
+  svg.querySelector(".now")?.remove();
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+  const g = el("g", { class: "now" });
+  const [x, y] = pt(h, FACE - 14);
+  g.append(el("line", { class: "now__hand", x1: C, y1: C, x2: x, y2: y }));
+  g.append(el("circle", { class: "now__dot", cx: x, cy: y, r: 4 }));
+  g.append(el("title", {}, `Now, ${clock(h)}`));
+  svg.querySelector(".face")?.after(g);
+}
+setInterval(drawNow, 60000);
+
+/* Where your body lives */
+const CITIES = [[-10, "Honolulu"], [-9, "Anchorage"], [-8, "Los Angeles"], [-7, "Denver"], [-6, "Chicago"], [-5, "New York"],
+  [-4, "Halifax"], [-3, "São Paulo"], [-1, "the Azores"], [0, "London"], [1, "Paris"], [2, "Cairo"], [3, "Moscow"], [4, "Dubai"],
+  [5, "Karachi"], [6, "Dhaka"], [7, "Bangkok"], [8, "Singapore"], [9, "Tokyo"], [10, "Sydney"], [12, "Auckland"]];
+function renderBodyTime(r) {
+  const box = $("bodytime-box"), off = r.body_offset_h;
+  if (off == null) { box.hidden = true; return; }
+  box.hidden = false;
+  const d = new Date(), here = d.getHours() + d.getMinutes() / 60;
+  if (Math.abs(off) < 0.5) {
+    $("bodytime").textContent = "Your body runs on local time.";
+  } else {
+    const want = -d.getTimezoneOffset() / 60 - off;
+    const city = CITIES.reduce((a, b) => Math.abs(b[0] - want) < Math.abs(a[0] - want) ? b : a)[1];
+    const n = Math.abs(off), hrs = `${n % 1 ? n.toFixed(1) : n} hour${n === 1 ? "" : "s"}`;
+    $("bodytime").textContent = `Your body runs ${hrs} ${off > 0 ? "behind" : "ahead of"} your watch. It lives in ${city}.`;
+  }
+  $("bodytime-sub").textContent = (Math.abs(off) < 0.5 ? "" : `It’s ${clock(here)} here. Your body thinks it’s ${clock(here - off)}. `) +
+    "Compared with a regular 11 pm to 7 am sleeper, as modelled.";
+}
+
+/* Calendar of past nights */
+let calMonth = null, lastResult = null;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function renderHistory(r) {
+  lastResult = r;
+  const dates = historyDates();
+  $("history").hidden = dates.length === 0;
+  if (!dates.length) return;
+  if (!calMonth) { const d = fromIso(dates[dates.length - 1]); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); }
+  renderCal();
+  renderActo(dates.slice(-14));
+  renderKnows(r);
+}
+
+function nightDetail(date) {
+  const n = history[date], d = fromIso(date);
+  let t = `${DAY_NAMES[DOW[d.getDay()]]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}: in bed ${clock(n.bed)}, up ${clock(n.wake)}${n.alarm ? " with an alarm" : ""}. ${sleptH(n).toFixed(1)} hours.`;
+  const c = lastResult?.checks?.find((x) => x.date === date);
+  if (c) t += ` Twin guessed asleep by ${clock(c.predicted)}. You said ${clock(c.actual)}.`;
+  else if (n.asleep != null) t += ` You fell asleep around ${clock(n.asleep)}.`;
+  return t;
+}
+
+function renderCal() {
+  const need = Number($("need").value), y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $("cal-name").textContent = `${MONTHS[m]} ${y}`;
+  const cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((t) => Object.assign(document.createElement("span"), { className: "cal__dow", textContent: t }));
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  for (let i = 0; i < lead; i++) cells.push(document.createElement("span"));
+  const days = new Date(y, m + 1, 0).getDate(), today = iso(new Date());
+  for (let day = 1; day <= days; day++) {
+    const date = iso(new Date(y, m, day)), n = history[date];
+    if (!n) {
+      cells.push(Object.assign(document.createElement("span"), { className: "cal__day cal__day--empty", textContent: day }));
+      continue;
+    }
+    const h = sleptH(n), b = document.createElement("button");
+    b.type = "button";
+    b.className = "cal__day";
+    if (date === today) b.dataset.today = "";
+    b.dataset.date = date;
+    b.setAttribute("aria-label", nightDetail(date));
+    b.innerHTML = `<span class="cal__num">${day}</span><span class="cal__h">${h.toFixed(1)}</span>` +
+      `<span class="cal__bar${h >= need ? " cal__bar--ok" : ""}" style="--f:${Math.min(1, h / 10).toFixed(2)}"></span>`;
+    cells.push(b);
+  }
+  $("cal").replaceChildren(...cells);
+}
+$("cal").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-date]");
+  if (!b) return;
+  $("cal").querySelectorAll("[aria-pressed]").forEach((x) => x.removeAttribute("aria-pressed"));
+  b.setAttribute("aria-pressed", "true");
+  $("cal-detail").textContent = nightDetail(b.dataset.date);
+});
+for (const [id, step] of [["cal-prev", -1], ["cal-next", 1]]) {
+  $(id).addEventListener("click", () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + step, 1); renderCal(); });
+}
+
+/* Pattern chart: one bar per night, 6 pm to 2 pm */
+function renderActo(dates) {
+  const s = $("acto"), W = Math.round(Math.min(640, Math.max(320, $("acto").clientWidth || 640))), L = 64, row = 22, top = 8, span = 20, H = top + dates.length * row + 28;
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  s.querySelectorAll(":scope > :not(title)").forEach((n) => n.remove());
+  const x = (h) => L + ((h - 18) / span) * (W - L - 8);
+  const ticks = W < 480 ? [[24, "midnight"], [30, "6 am"], [36, "noon"]] : [[21, "9 pm"], [24, "midnight"], [27, "3 am"], [30, "6 am"], [33, "9 am"], [36, "noon"]];
+  const late = (h) => (h < 18 ? h + 24 : h);
+  for (const [h, t] of ticks) {
+    s.append(el("line", { class: "acto__grid", x1: x(h), y1: top, x2: x(h), y2: H - 24 }));
+    s.append(el("text", { class: "acto__label", x: x(h), y: H - 6, "text-anchor": "middle" }, t));
+  }
+  dates.forEach((date, i) => {
+    const n = history[date], d = fromIso(date), y = top + i * row + row / 2, wk = d.getDay() === 5 || d.getDay() === 6;
+    const b = late(n.bed), w = b + sleptH(n);
+    s.append(el("text", { class: "acto__label", x: 0, y: y + 5 }, `${DAY_NAMES[DOW[d.getDay()]]} ${d.getDate()}`));
+    const bar = el("line", { class: `acto__bar${wk ? " acto__bar--free" : ""}`, x1: x(b), y1: y, x2: x(Math.min(w, 38)), y2: y, style: `--i:${i}` });
+    bar.append(el("title", {}, nightDetail(date)));
+    s.append(bar);
+    if (n.asleep != null) {
+      const a = late(n.asleep);
+      s.append(el("line", { class: "acto__asleep", x1: x(a), y1: y - 8, x2: x(a), y2: y + 8 }));
+    }
+  });
+}
+
+function renderKnows(r) {
+  const k = r.checks || [], told = historyDates().filter((d) => history[d].asleep != null).length;
+  if (r.personal_offset_min != null && k.length) {
+    const miss = Math.round(k.reduce((a, c) => a + Math.abs(c.gap_min), 0) / k.length);
+    const o = r.personal_offset_min;
+    $("knows").textContent = `Over ${k.length} nights, Twin’s guess at when you’d fall asleep was off by about ${miss} minutes. ` +
+      (Math.abs(o) < 10 ? "You sleep about when the model says, so tonight’s times stand."
+        : `You tend to fall asleep ${Math.abs(o)} minutes ${o > 0 ? "later" : "earlier"} than the model, so tonight’s times are adjusted for you.`);
+  } else {
+    $("knows").textContent = `Lime ticks are when you said you fell asleep. Add that to 3 nights with Log last night and Twin learns how you differ from the model. ${told} so far.`;
+  }
+}
+
+/* Landing: your saved twin, or a sample week ghosted on the dial */
+async function start() {
+  loadLog();
+  loadHistory();
+  $("ci-date").value = iso(yesterday());
+  $("ci-date").max = iso(new Date());
+  try {
+    if (await analyzeHistory()) return;
+    renderHistory({});
+    const [res, data] = await post("/api/twin", { text: await getSample(), alarm: alarmHours(), need: Number($("need").value) });
+    if (!res.ok) return drawEmpty();
+    drawFull(data);
+    scrubWrap.hidden = true;
+    dial.dataset.state = "demo";
+    caption.textContent = "A sample week. Log yours to draw your own.";
+  } catch { drawEmpty(); }
 }
 
 form.addEventListener("submit", (e) => { e.preventDefault(); build(); });
 $("sample").addEventListener("click", async () => {
-  const res = await fetch("/api/sample");
-  nightsEl.value = (await res.json()).text;
+  nightsEl.value = await getSample();
   build();
 });
-loadLog();
 drawEmpty();
+start();
