@@ -38,6 +38,11 @@ def ai_coach(results: dict):
     return {"paragraphs": coach.coach(results)}
 
 
+@app.get("/api/health")
+def health():
+    return {"key_set": coach.enabled(), "model": coach.MODEL, "last_error": coach.last_error}
+
+
 @app.get("/api/sample")
 def sample():
     return {"text": twin.SAMPLE}

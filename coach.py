@@ -14,6 +14,7 @@ MODEL = os.environ.get("TWIN_MODEL", "claude-opus-5-5")
 FALLBACK = dict(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
 
 _client = None
+last_error = None  # shown on /api/health, never includes the key
 
 
 def enabled():
@@ -36,7 +37,9 @@ def _parse(system, user, schema, max_tokens):
             messages=[{"role": "user", "content": user}],
             output_format=schema, output_config={"effort": "low"}, **FALLBACK,
         )
-    except anthropic.APIError:
+    except anthropic.APIError as e:
+        global last_error
+        last_error = f"{type(e).__name__}: {getattr(e, 'message', str(e))[:200]}"
         return None
     if r.stop_reason in ("refusal", "max_tokens"):
         return None

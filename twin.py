@@ -34,7 +34,8 @@ def parse_log(text):
     """Lines like 'mon bed 1:30 woke 6 alarm' or 'sun 9 bed to 5'. Returns a list of night dicts."""
     nights = []
     for raw in re.split(r"[\n,;]+", text.lower()):
-        line = raw.strip()
+        line = re.sub(r"\bmidnight\b", "12am", raw.strip())
+        line = re.sub(r"\bnoon\b", "12pm", line)
         if not line:
             continue
         day = next((d for d in DAYS if re.search(rf"\b{d}", line)), None)
