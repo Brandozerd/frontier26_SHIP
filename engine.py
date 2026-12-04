@@ -102,6 +102,26 @@ def what_if(m, state, t_end, bedtime, max_hours=16):
     return {"bed": bedtime, "latency_min": None, "wake": None, "slept_h": None}
 
 
+def evening(h):
+    """Clock hour on an evening scale, so 0.5 (12:30 am) sorts after 23.5."""
+    return h + 24 if h < 12 else h
+
+
+def run_days(m, state, t_end, days, light):
+    """Continue from `t_end` through upcoming nights `days` [(bed, wake), ...] with `light(t)` lux while awake.
+    Returns (state, end time, trace)."""
+    base = int(t_end // 24)
+    spans = [((base + k) * 24 + evening(bed), (base + k + 1) * 24 + wake) for k, (bed, wake) in enumerate(days)]
+    t, trace = t_end, []
+    while t < spans[-1][1]:
+        asleep = any(a <= t < b for a, b in spans)
+        m.current_sleep_state = 1.0 if asleep else 0.0
+        state = CircadianModel.step_rk4(m, t, state, np.array(0.0 if asleep else light(t)), DT)
+        trace.append((t, state.copy(), asleep))
+        t += DT
+    return state, t, trace
+
+
 def fmt(h):
     return "--" if h is None else f"{int(h) % 24:02d}:{int(round((h % 1) * 60)) % 60:02d}"
 

@@ -45,3 +45,12 @@ def test_regular_sleeper_is_ready_before_midnight():
     assert 21 <= r["best"]["asleep"] <= 24          # sleep comes in the evening, not after 1am
     assert r["debt_h"] == 0
     assert r["social_jetlag_h"] == 0
+
+
+def test_reset_plan_moves_the_clock_earlier():
+    r = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, need=8.5)
+    p = r["plan"]
+    assert [n["day"] for n in p["nights"]] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    assert p["nights"][-1]["bed"] == p["target_bed"] == 22.0
+    assert p["plan"]["melatonin_onset"] < p["usual"]["melatonin_onset"]
+    assert p["plan"]["asleep"] <= p["usual"]["asleep"]

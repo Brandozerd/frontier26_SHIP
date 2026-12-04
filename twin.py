@@ -114,17 +114,9 @@ def analyze(nights, alarm=6.0, need=8.5):
     school = [_midsleep(n) for n in nights if n["day"] and n["day"] not in FREE_NIGHTS]
     jetlag = (sum(free) / len(free) - sum(school) / len(school)) if free and school else None
 
-    rows = []
-    for bed in [21, 21.5, 22, 22.5, 23, 23.5, 0, 0.5, 1]:
-        r = engine.what_if(copy.deepcopy(m), state.copy(), t_end, bed)
-        if r["latency_min"] is None:
-            continue
-        asleep = (bed + r["latency_min"] / 60) % 24
-        slept = min(r["slept_h"], (alarm - asleep) % 24)
-        rows.append({"bed": bed, "asleep": round(asleep, 2), "latency_min": r["latency_min"],
-                     "natural_wake": None if r["wake"] is None else float(r["wake"]), "slept_h": round(float(slept), 2),
-                     "alarm_cuts": r["wake"] is not None and (r["wake"] - alarm) % 24 < 12})
+    rows = [r for r in (_tonight(m, state, t_end, (21 + q / 4) % 24, alarm) for q in range(17)) if r]
     best = max(rows, key=lambda r: (r["slept_h"], -r["latency_min"])) if rows else None
+    last_day = next((n["day"] for n in reversed(nights) if n["day"]), None)
 
     return {
         "nights": [dict(n, slept_h=round(_duration(n), 2)) for n in nights],
@@ -132,8 +124,63 @@ def analyze(nights, alarm=6.0, need=8.5):
         "debt_h": round(debt, 1), "need_h": need, "avg_h": round(sum(last7) / len(last7), 2),
         "social_jetlag_h": None if jetlag is None else round(jetlag, 1),
         "alarm": alarm, "tonight": rows, "best": best,
+        "plan": plan(m, state, t_end, pairs, last_day, alarm, need, best),
         "confidence": "low" if len(nights) < 10 else "medium",
     }
+
+
+def _tonight(m, state, t_end, bed, alarm):
+    """What if you go to bed at `bed` after the state at `t_end`? None if sleep never comes."""
+    r = engine.what_if(copy.deepcopy(m), state.copy(), t_end, bed)
+    if r["latency_min"] is None:
+        return None
+    asleep = (bed + r["latency_min"] / 60) % 24
+    slept = min(r["slept_h"], (alarm - asleep) % 24)
+    return {"bed": bed, "asleep": round(asleep, 2), "latency_min": r["latency_min"],
+            "natural_wake": None if r["wake"] is None else float(r["wake"]), "slept_h": round(float(slept), 2),
+            "alarm_cuts": r["wake"] is not None and (r["wake"] - alarm) % 24 < 12}
+
+
+MORNING_LUX, DIM_LUX = 5000.0, 20.0  # outdoor light in the first hour awake; dim screens and lamps before bed
+
+
+def plan(m, state, t_end, pairs, last_day, alarm, need, best):
+    """A 7 night reset, simulated against carrying on as logged.
+    Wake at the alarm (an hour later on free nights), morning light, dim evenings,
+    bedtime walked from tonight's best toward `alarm - need` in equal steps."""
+    target = (alarm - need) % 24
+    start = best["bed"] if best else pairs[-1][0]
+    a, b = engine.evening(start), engine.evening(target)
+    days = [DAYS[(DAYS.index(last_day) + k + 1) % 7] if last_day else None for k in range(7)]
+    nights = []
+    for k, day in enumerate(days):
+        bed = (a - (a - b) * k / 6 if a > b else b)
+        bed = round(bed * 4) / 4 % 24
+        wake = alarm + (1 if day in FREE_NIGHTS else 0)
+        nights.append({"day": day, "bed": bed, "wake": wake, "dim": (bed - 2) % 24, "light_until": (wake + 1) % 24})
+
+    base = int(t_end // 24)
+    wakes = [(base + k + 1) * 24 + n["wake"] for k, n in enumerate(nights)]
+    beds = [(base + k) * 24 + engine.evening(n["bed"]) for k, n in enumerate(nights)]
+
+    def plan_light(t):
+        if any(0 <= t - w < 1 for w in wakes):
+            return MORNING_LUX
+        if any(0 <= bd - t < 2 for bd in beds):
+            return DIM_LUX
+        return engine.awake_lux(t % 24)
+
+    usual = (pairs[-7:] * 7)[:7]
+    out = {"nights": nights, "target_bed": target}
+    for key, days_, light in [("usual", usual, lambda t: engine.awake_lux(t % 24)),
+                              ("plan", [(n["bed"], n["wake"]) for n in nights], plan_light)]:
+        m2 = copy.deepcopy(m)
+        s2, t2, trace = engine.run_days(m2, state.copy(), t_end, days_, light)
+        dl = engine.dlmo_hours(m2, trace)
+        night = _tonight(m2, s2, t2, target, alarm)
+        out[key] = {"melatonin_onset": round(float(dl[-1]), 2) if dl else None,
+                    "asleep": night and night["asleep"], "slept_h": night and night["slept_h"]}
+    return out
 
 
 SAMPLE = """mon bed 12:30 woke 6:30 alarm

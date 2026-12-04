@@ -49,12 +49,14 @@ function drawFace() {
 
 function drawEmpty() {
   drawFace();
+  scrubWrap.hidden = true;
   dial.dataset.state = "empty";
   caption.textContent = "Log three or more nights to draw your clock.";
 }
 
 function drawLoading() {
   drawFace();
+  scrubWrap.hidden = true;
   for (let i = 0; i < 5; i++) svg.append(el("circle", { class: "skeleton", cx: C, cy: C, r: 110 + i * 16 }));
   dial.dataset.state = "loading";
   caption.textContent = "Replaying your week through the model…";
@@ -66,27 +68,123 @@ function drawFull(r) {
   const step = n > 1 ? (outer - inner) / (n - 1) : 0;
   r.nights.forEach((night, i) => {
     const free = night.day === "fri" || night.day === "sat";
-    const p = el("path", { class: `night${free ? " night--free" : ""}`, d: arc(night.bed, night.wake, inner + i * step) });
+    const p = el("path", { class: `night${free ? " night--free" : ""}`, d: arc(night.bed, night.wake, inner + i * step), pathLength: 1, style: `--i:${i}` });
     p.append(el("title", {}, `${night.day ?? "night"}: ${clock(night.bed)} to ${clock(night.wake)}`));
     svg.append(p);
   });
-  if (r.best) svg.append(el("path", { class: "tonight", d: arc(r.best.asleep, r.alarm, 190) }));
+  if (r.best) svg.append(el("path", { class: "tonight-arc", id: "tonight-arc", d: arc(r.best.asleep, r.alarm, 190), pathLength: 1 }));
 
   for (const [h, label] of [[r.melatonin_onset, "melatonin starts"], [r.temp_low, "body’s low point"]]) {
     if (h == null) continue;
     const [x1, y1] = pt(h, 96), [x2, y2] = pt(h, FACE + 8);
-    svg.append(el("line", { class: "marker", x1, y1, x2, y2 }));
-    svg.append(el("circle", { class: "marker-dot", cx: x2, cy: y2, r: 3 }));
+    const g = el("g", { class: "marker-group" });
+    g.append(el("line", { class: "marker", x1, y1, x2, y2 }));
+    g.append(el("circle", { class: "marker-dot", cx: x2, cy: y2, r: 3 }));
     const [lx, ly] = pt(h, FACE + 18);
-    svg.append(el("text", { class: "marker-label", x: lx, y: ly + 5, "text-anchor": lx >= C ? "start" : "end" }, label));
+    g.append(el("text", { class: "marker-label", x: lx, y: ly + 5, "text-anchor": lx >= C ? "start" : "end" }, label));
+    svg.append(g);
   }
   if (r.best) {
-    svg.append(el("text", { class: "center-fig", x: C, y: C + 10, "text-anchor": "middle" }, clock(r.best.bed).replace(/ (am|pm)/, "")));
-    svg.append(el("text", { class: "center-label", x: C, y: C + 40, "text-anchor": "middle" },
-      `${clock(r.best.bed).slice(-2)}, bed tonight`));
+    svg.append(el("text", { class: "center-fig", id: "center-fig", x: C, y: C + 10, "text-anchor": "middle" }));
+    svg.append(el("text", { class: "center-label", id: "center-label", x: C, y: C + 40, "text-anchor": "middle" }));
   }
   dial.dataset.state = "full";
   caption.textContent = "Rings are your logged nights, weekends fainter. Lime is tonight’s sleep before your alarm.";
+  setupScrub(r);
+}
+
+const scrub = $("scrub"), scrubWrap = $("scrub-wrap"), scrubOut = $("scrub-out");
+let current = null;
+
+function setupScrub(r) {
+  current = r;
+  if (!r.best) { scrubWrap.hidden = true; return; }
+  scrub.max = r.tonight.length - 1;
+  scrub.value = r.tonight.findIndex((t) => t.bed === r.best.bed);
+  scrubWrap.hidden = false;
+  showBedtime(+scrub.value);
+}
+
+function showBedtime(i) {
+  const r = current, t = r && r.tonight[i];
+  if (!t) return;
+  $("tonight-arc")?.setAttribute("d", arc(t.asleep, r.alarm, 190));
+  $("center-fig").textContent = clock(t.bed).replace(/\s(am|pm)/, "");
+  $("center-label").textContent = `${clock(t.bed).slice(-2)}, ${t.bed === r.best.bed ? "best bedtime" : "in bed"}`;
+  scrub.setAttribute("aria-valuetext", clock(t.bed));
+  scrubOut.textContent = t.latency_min > 10
+    ? `Lying awake ${awake(t.latency_min)}, asleep by ${clock(t.asleep)}. ${t.slept_h.toFixed(1)} hours before your alarm.`
+    : `Asleep by ${clock(t.asleep)}. ${t.slept_h.toFixed(1)} hours before your alarm.`;
+}
+scrub.addEventListener("input", () => showBedtime(+scrub.value));
+
+const DAY_NAMES = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+const unit = (h) => h == null ? "–" : clock(h).replace(/\s(am|pm)/, '<span class="u">$1</span>');
+
+function renderPlan(r) {
+  const p = r.plan, n = p.nights;
+  $("reset-lead").textContent = `Wake at ${clock(r.alarm)} on school days, step outside in the first hour, dim the lights two hours before bed, and walk your bedtime from ${clock(n[0].bed)} to ${clock(p.target_bed)}.`;
+  $("c-usual").innerHTML = unit(p.usual.asleep);
+  $("c-plan").innerHTML = unit(p.plan.asleep);
+  const note = (o) => `Asleep, if in bed at ${clock(p.target_bed)} after a week like this.` +
+    (o.melatonin_onset == null ? "" : ` Melatonin starts ${clock(o.melatonin_onset)}.`);
+  $("c-usual-note").textContent = note(p.usual);
+  $("c-plan-note").textContent = note(p.plan);
+  $("plan-rows").replaceChildren(...n.map((x, k) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${x.day ? DAY_NAMES[x.day] : `Night ${k + 1}`}</td><td>${clock(x.dim)}</td><td>${clock(x.bed)}</td>` +
+      `<td>${clock(x.wake)}</td><td>${clock(x.light_until)}</td>`;
+    return tr;
+  }));
+}
+
+function nextDate(day) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (!day) return d;
+  const want = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(day);
+  while (d.getDay() !== want) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+function icsFile(p) {
+  const pad = (x) => String(x).padStart(2, "0");
+  const stamp = (date, h, addDay) => {
+    const d = new Date(date); d.setDate(d.getDate() + addDay);
+    const m = Math.round(h * 60);
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(Math.floor(m / 60) % 24)}${pad(m % 60)}00`;
+  };
+  const now = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "");
+  const start = nextDate(p.nights[0].day), lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Twin//reset//EN"];
+  const ev = (uid, at, mins, title, desc) => lines.push("BEGIN:VEVENT", `UID:${uid}-${now}@twin`, `DTSTAMP:${now}Z`,
+    `DTSTART:${at}`, `DURATION:PT${mins}M`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, "END:VEVENT");
+  p.nights.forEach((n, k) => {
+    const date = new Date(start); date.setDate(start.getDate() + k);
+    ev(`dim${k}`, stamp(date, n.dim, n.dim < 12 ? 1 : 0), 15, "Lights down", "Dim screens and lamps. Twin reset.");
+    ev(`bed${k}`, stamp(date, n.bed, n.bed < 12 ? 1 : 0), 15, "In bed", "Twin reset: lights out.");
+    ev(`sun${k}`, stamp(date, n.wake, 1), 30, "Get outside light", "Ten minutes outside in the first hour moves your clock earlier.");
+  });
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
+
+$("ics").addEventListener("click", () => {
+  if (!current) return;
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(new Blob([icsFile(current.plan)], { type: "text/calendar" })), download: "twin-reset.ics",
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+const STORE = "twin.log";
+function saveLog() {
+  try { localStorage.setItem(STORE, JSON.stringify({ text: nightsEl.value, alarm: $("alarm").value, need: $("need").value })); } catch {}
+}
+function loadLog() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s?.text) { nightsEl.value = s.text; $("alarm").value = s.alarm; $("need").value = s.need; }
+  } catch {}
 }
 
 function coachText(r) {
@@ -117,7 +215,7 @@ function renderResults(r) {
 
   const rows = $("rows");
   const bestIdx = r.tonight.findIndex((t) => r.best && t.bed === r.best.bed);
-  const shown = r.tonight.filter((t, i) => i === 0 || i >= bestIdx);
+  const shown = r.tonight.filter((t, i) => (i === 0 || i >= bestIdx) && (i === bestIdx || (t.bed * 2) % 1 === 0));
   rows.replaceChildren(...shown.map((t) => {
     const tr = document.createElement("tr");
     const best = r.best && t.bed === r.best.bed;
@@ -128,6 +226,7 @@ function renderResults(r) {
   }));
   $("coach").innerHTML = coachText(r);
   setConfidence(r, false);
+  if (r.plan) renderPlan(r);
   [...results.children].forEach((c, i) => c.style.setProperty("--i", i));
   results.hidden = false;
   results.dataset.reveal = "";
@@ -157,7 +256,8 @@ function setError(msg) {
   help.dataset.error = "";
   nightsEl.setAttribute("aria-invalid", "true");
   nightsEl.focus();
-  drawEmpty();
+  loadLog();
+drawEmpty();
   caption.textContent = "Fix the highlighted line and build again.";
 }
 function clearError() {
@@ -185,6 +285,7 @@ async function build() {
       const d = data.detail || {};
       return setError(d.why ? `${d.why}: “${d.line}”.` : "Twin could not read that log. Check one night a line.");
     }
+    saveLog();
     drawFull(data);
     renderResults(data);
     if (data.ai) askClaude(data);
@@ -203,4 +304,5 @@ $("sample").addEventListener("click", async () => {
   nightsEl.value = (await res.json()).text;
   build();
 });
+loadLog();
 drawEmpty();

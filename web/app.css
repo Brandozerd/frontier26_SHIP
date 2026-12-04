@@ -67,7 +67,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .dial .hour-label { fill: var(--color-muted); font: 400 var(--text-sm) var(--font-body); font-variant-numeric: tabular-nums; }
 .dial .night { fill: none; stroke: var(--night); stroke-width: 6; stroke-linecap: round; opacity: 0.85; }
 .dial .night--free { stroke: var(--night-faint); }
-.dial .tonight { fill: none; stroke: var(--color-accent); stroke-width: 6; stroke-linecap: round; }
+.dial .tonight-arc { fill: none; stroke: var(--color-accent); stroke-width: 6; stroke-linecap: round; }
 .dial .marker { stroke: var(--color-ink-2); stroke-width: 1; }
 .dial .marker-dot { fill: var(--color-ink); }
 .dial .marker-label { fill: var(--color-ink-2); font: 400 var(--text-sm) var(--font-body); }
@@ -75,6 +75,24 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .dial .center-label { fill: var(--color-muted); font: 400 var(--text-sm) var(--font-body); }
 .dial .skeleton { fill: none; stroke: var(--color-paper-3); stroke-width: 6; }
 .dial[data-state="loading"] svg { opacity: 0.6; }
+.dial[data-state="loading"] .skeleton { animation: breathe 1.6s var(--ease-in-out) infinite alternate; }
+
+/* The dial draws itself: nights in order, then tonight, then the markers */
+.dial[data-state="full"] .night { stroke-dasharray: 1; animation: draw 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.dial[data-state="full"] .tonight-arc { stroke-dasharray: 1; animation: draw 1100ms var(--ease-out) 450ms both; }
+.dial[data-state="full"] .marker-group,
+.dial[data-state="full"] .center-fig,
+.dial[data-state="full"] .center-label { animation: fade 700ms var(--ease-out) 750ms both; }
+@keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes breathe { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* Bedtime scrubber */
+.scrub { width: 100%; max-width: 28rem; display: grid; gap: var(--space-xs); }
+.scrub label { color: var(--color-ink); font-size: var(--text-sm); }
+.range { width: 100%; min-height: 44px; accent-color: var(--color-accent); background: transparent; cursor: pointer; }
+.range:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.scrub__out { font-size: var(--text-sm); color: var(--color-ink-2); min-height: 2lh; font-variant-numeric: tabular-nums; }
 
 /* Results */
 .results { display: grid; gap: var(--space-2xl); padding-bottom: var(--space-2xl); }
@@ -100,6 +118,15 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .coach__text strong { color: var(--color-ink); font-weight: 400; }
 .confidence { font-size: var(--text-sm); color: var(--color-muted); }
 
+/* Seven night reset */
+.reset { display: grid; gap: var(--space-xl); padding-top: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
+.reset__head { display: grid; gap: var(--space-xs); max-width: 60ch; }
+.reset__head .lead { margin-top: 0; }
+.stats--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stat--plan dd { color: var(--color-accent); }
+.reset__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.reset__actions .help { min-height: 0; }
+
 .how { display: grid; gap: var(--space-md); padding-block: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
 .how p { max-width: 65ch; }
 
@@ -110,13 +137,17 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 /* Reveal, once, on results */
 .results[data-reveal] > * { opacity: 0; transform: translateY(8px); animation: rise var(--dur-long) var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 80ms); }
 @keyframes rise { to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .results[data-reveal] > * { opacity: 1; transform: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .results[data-reveal] > *, .dial .night, .dial .tonight-arc, .dial .marker-group, .dial .center-fig, .dial .center-label, .dial .skeleton { opacity: 1; transform: none; animation: none; }
+}
 
 @media (max-width: 60rem) {
   .work { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); padding-block: var(--space-xl); }
   .work__log { max-width: none; }
   .split { grid-template-columns: minmax(0, 1fr); }
-  .stats { grid-template-columns: minmax(0, 1fr); }
+  .stats, .stats--2 { grid-template-columns: minmax(0, 1fr); }
+  .reset .table th, .reset .table td { padding-right: var(--space-xs); font-size: var(--text-sm); }
+  .reset .table th { white-space: normal; }
   .stat { padding: var(--space-md) 0; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); }
   .stat:first-child { border-top: 0; }
   .dial { padding: var(--space-md); }
