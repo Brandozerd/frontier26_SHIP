@@ -1,4 +1,7 @@
 circadian==1.0.3
-fastapi
-uvicorn
-anthropic>=2.17
+fastapi==0.165.1
+starlette==1.7.0
+pydantic==2.13.5
+numpy==2.5.3
+uvicorn==0.54.0
+anthropic==2.17.0
