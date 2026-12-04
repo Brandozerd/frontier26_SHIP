@@ -1,0 +1,6 @@
+.claude/
+.court/
+.hallmark/
+data/
+__pycache__/
+render.yaml
