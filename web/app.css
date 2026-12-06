@@ -25,6 +25,12 @@ h2 { color: var(--color-ink); font-size: var(--text-xl); }
 .bar { border-bottom: var(--rule-hair) solid var(--color-rule); }
 .bar__in { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
 .wordmark { color: var(--color-ink); font: 400 var(--text-lg)/1 var(--font-display); letter-spacing: var(--tracking-display); text-decoration: none; font-variation-settings: "SHRP" 100; }
+.wordmark { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.mark { width: 1.6em; height: 1.6em; fill: none; stroke-width: 4; stroke-linecap: round; }
+.mark__watch { stroke: var(--point-mid); }
+.mark__body { stroke: var(--color-accent); transform-origin: 39px 32px; }
+.wordmark:hover .mark__body { transform: rotate(30deg); transition: transform var(--dur-short) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .wordmark:hover .mark__body { transform: none; } }
 .bar__link { color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: none; padding: var(--space-xs) 0; transition: color var(--dur-short) var(--ease-out); }
 .bar__link:hover { color: var(--color-ink); text-decoration: underline; }
 
