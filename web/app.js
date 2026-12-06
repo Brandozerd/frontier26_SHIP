@@ -398,7 +398,7 @@ async function build() {
   clearError();
   const text = nightsEl.value.trim();
   if (!text) return setError("Add at least three nights, one a line.");
-  if (!ageOk() && text !== (await getSample()).trim()) { askAge(); return setError("Tick the age box first. Twin is for ages 13 and up."); }
+  if (!ageOk() && text !== (await getSample()).trim()) { return askAge(); }
   busy(true);
   drawLoading();
   try {
@@ -431,7 +431,7 @@ $("checkin").addEventListener("submit", async (e) => {
   e.preventDefault();
   const date = $("ci-date").value, bed = toHours($("ci-bed").value), wake = toHours($("ci-wake").value);
   if (!date || bed == null || wake == null) return;
-  if (!ageOk()) { askAge(); return setError("Tick the age box first. Twin is for ages 13 and up."); }
+  if (!ageOk()) { return askAge(); }
   const night = { bed, wake, alarm: $("ci-alarm").value === "1" };
   const asleep = toHours($("ci-asleep").value);
   if (asleep != null) night.asleep = asleep;
@@ -878,6 +878,8 @@ async function start() {
 const ageBox = $("age");
 const ageOk = () => ageBox.checked;
 function askAge() {
+  help.textContent = "Tick the age box first. Twin is for ages 13 and up.";
+  help.dataset.error = "";
   const card = ageBox.closest(".consent");
   delete card.dataset.need; void card.offsetWidth; card.dataset.need = "";
   card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
