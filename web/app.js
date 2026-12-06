@@ -1,3 +1,4 @@
+document.documentElement.classList.add("js");
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
 const C = 240, FACE = 206;
@@ -239,11 +240,42 @@ function renderResults(r) {
   $("coach").innerHTML = coachText(r);
   setConfidence(r, false);
   if (r.plan) renderPlan(r);
-  [...results.children].forEach((c, i) => c.style.setProperty("--i", i));
   results.hidden = false;
   results.dataset.reveal = "";
+  revealOnScroll();
+  sweepClocks();
   renderTomorrow(r.tomorrow);  // charts measure their width, so draw them once visible
   if (r.plan) renderTimeline(r.plan);
+}
+
+/* Motion: sections rise as they scroll in, numbers count up, clock hands sweep. All skipped for reduced motion. */
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let seen = null;
+function revealOnScroll() {
+  const kids = [...results.children];
+  if (calm() || !("IntersectionObserver" in window)) { kids.forEach((k) => k.dataset.seen = ""); return; }
+  seen?.disconnect();
+  kids.forEach((k) => delete k.dataset.seen);
+  seen = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.dataset.seen = ""; seen.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -12% 0px" });
+  kids.forEach((k) => seen.observe(k));
+}
+function countUp(node, to, fmt, ms = 900, from = 0) {
+  if (calm()) { node.innerHTML = fmt(to); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    node.innerHTML = fmt(k < 1 ? from + (to - from) * e : to);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function sweepClocks() {
+  const box = document.querySelector(".clocks");
+  if (!box || calm()) return;
+  delete box.dataset.sweep; void box.offsetWidth; box.dataset.sweep = "";
+  setTimeout(() => delete box.dataset.sweep, 1600);
 }
 
 function setConfidence(r, ai) {
@@ -366,7 +398,7 @@ async function build() {
   clearError();
   const text = nightsEl.value.trim();
   if (!text) return setError("Add at least three nights, one a line.");
-  if (!ageOk() && text !== (await getSample()).trim()) return setError("Tick the age box first. Twin is for ages 13 and up.");
+  if (!ageOk() && text !== (await getSample()).trim()) { askAge(); return setError("Tick the age box first. Twin is for ages 13 and up."); }
   busy(true);
   drawLoading();
   try {
@@ -399,7 +431,7 @@ $("checkin").addEventListener("submit", async (e) => {
   e.preventDefault();
   const date = $("ci-date").value, bed = toHours($("ci-bed").value), wake = toHours($("ci-wake").value);
   if (!date || bed == null || wake == null) return;
-  if (!ageOk()) { $("ci-out").closest("form").querySelector("button[type=submit]")?.focus(); return setError("Tick the age box first. Twin is for ages 13 and up."); }
+  if (!ageOk()) { askAge(); return setError("Tick the age box first. Twin is for ages 13 and up."); }
   const night = { bed, wake, alarm: $("ci-alarm").value === "1" };
   const asleep = toHours($("ci-asleep").value);
   if (asleep != null) night.asleep = asleep;
@@ -595,7 +627,8 @@ function renderKnows(r) {
 const ampm = (h) => clock(h).replace(/\s(am|pm)/, '<span class="u">$1</span>');
 function renderAnswer(r) {
   const b = r.best;
-  $("answer-title").innerHTML = b ? `Bed at <span class="num">${ampm(b.bed)}</span>` : "No bedtime gets you real sleep tonight";
+  $("answer-title").innerHTML = b ? `Bed at <span class="num" id="answer-time">${ampm(b.bed)}</span>` : "No bedtime gets you real sleep tonight";
+  if (b) { const end = engineEvening(b.bed); countUp($("answer-time"), end, (v) => ampm((Math.round(v * 12) / 12) % 24), 1100, end - 1.5); }
   $("answer-sub").textContent = !b ? "Your alarm is too close to when your body is ready to sleep. Look at the reset below."
     : r.window_opens != null && b.slept_h < r.need_h - 0.01 ? `Your body’s sleep window opens around ${clock(r.window_opens)}. Asleep by about ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`
     : `Asleep by about ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`;
@@ -610,7 +643,11 @@ function drawClock(id, h, body) {
     const a = (k / 12) * 2 * Math.PI, r1 = k % 3 ? 49 : 45;
     s.append(el("line", { class: "clock__tick", x1: c + 52 * Math.sin(a), y1: c - 52 * Math.cos(a), x2: c + r1 * Math.sin(a), y2: c - r1 * Math.cos(a) }));
   }
-  const hand = (frac, len, cls) => { const a = frac * 2 * Math.PI; s.append(el("line", { class: cls, x1: c, y1: c, x2: c + len * Math.sin(a), y2: c - len * Math.cos(a) })); };
+  const hand = (frac, len, cls) => {
+    const g = el("g", { class: "clock__arm", style: `--a:${(frac * 360).toFixed(2)}deg` });
+    g.append(el("line", { class: cls, x1: c, y1: c, x2: c, y2: c - len }));
+    s.append(g);
+  };
   const hh = ((h % 24) + 24) % 24;
   hand((hh % 12) / 12, 30, `clock__hand clock__hand--h${body ? " clock__hand--body" : ""}`);
   hand((hh % 1), 44, `clock__hand clock__hand--m${body ? " clock__hand--body" : ""}`);
@@ -698,8 +735,9 @@ $("exam-form").addEventListener("submit", async (e) => {
     out.hidden = false;
     if (!x) { $("exam-nights").replaceChildren(Object.assign(document.createElement("li"), { textContent: "Twin needs weekdays in your log to count the nights to your exam." })); return; }
     const when = `${FULL_DAYS[x.day]} at ${clock(x.at)}`;
-    $("exam-usual").innerHTML = `${x.usual_score}<span class="u">/100</span>`;
-    $("exam-plan").innerHTML = `${x.plan_score}<span class="u">/100</span>`;
+    const pts = (v) => `${Math.round(v)}<span class="u">/100</span>`;
+    countUp($("exam-usual"), x.usual_score, pts, 900);
+    countUp($("exam-plan"), x.plan_score, pts, 1300);
     $("exam-usual-note").textContent = `How alert your body is ${when} if you keep your usual bedtimes. ${sharp(x.usual_score)}`;
     $("exam-plan-note").textContent = `Same hour, after the nights below. ${sharp(x.plan_score)}`;
     $("exam-nights").replaceChildren(...x.nights.map((n, k) => {
@@ -839,8 +877,14 @@ async function start() {
 /* Age: 13+, and a parent or guardian knows if under 18. Remembered on this device. */
 const ageBox = $("age");
 const ageOk = () => ageBox.checked;
+function askAge() {
+  const card = ageBox.closest(".consent");
+  delete card.dataset.need; void card.offsetWidth; card.dataset.need = "";
+  card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+  ageBox.focus({ preventScroll: true });
+}
 try { ageBox.checked = localStorage.getItem("twin.age") === "1"; } catch {}
-ageBox.addEventListener("change", () => { try { localStorage.setItem("twin.age", ageBox.checked ? "1" : "0"); } catch {} clearError(); });
+ageBox.addEventListener("change", () => { delete ageBox.closest(".consent").dataset.need; try { localStorage.setItem("twin.age", ageBox.checked ? "1" : "0"); } catch {} clearError(); });
 
 form.addEventListener("submit", (e) => { e.preventDefault(); build(); });
 $("sample").addEventListener("click", async () => {
