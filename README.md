@@ -2,7 +2,7 @@
 
 **Your body clock, built from your week.** Live demo: https://frontier26-ship.vercel.app
 
-Demo video (75 s): [`demo/twin-demo.mp4`](demo/twin-demo.mp4)
+Demo video (84 s): [`demo/twin-demo.mp4`](demo/twin-demo.mp4)
 
 Type a week of sleep in plain words ("tuesday midnight-ish to 6, alarm"). Twin replays it through a published
 model of the human body clock and tells you:
