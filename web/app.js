@@ -131,6 +131,7 @@ function renderPlan(r) {
   $("c-plan").innerHTML = unit(p.plan.melatonin_onset);
   $("c-usual-note").textContent = `About ${p.usual.slept_h} hours in bed on school nights, from your log.`;
   $("c-plan-note").textContent = `${hoursEarlier(p.usual.melatonin_onset, p.plan.melatonin_onset)} About ${p.plan.slept_h} hours asleep on school nights, as modelled.`;
+  $("reset-evidence").textContent = "The model assumes you follow every step, every day. In real trials with teens, earlier bedtimes plus morning light moved the body clock 0.6 hours earlier in two weeks (Crowley 2022), and a weekend of bright morning light up to 1 hour (Misiunaite 2020). Expect that, and keep going.";
   $("plan-rows").replaceChildren(...n.map((x, k) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${x.day ? DAY_NAMES[x.day] : `Night ${k + 1}`}</td><td>${clock(x.bed)}</td><td>${clock(x.asleep)}</td>` +
@@ -549,14 +550,12 @@ function renderActo(dates) {
 
 function renderKnows(r) {
   const k = r.checks || [], told = historyDates().filter((d) => history[d].asleep != null).length;
-  if (r.personal_offset_min != null && k.length) {
-    const miss = Math.round(k.reduce((a, c) => a + Math.abs(c.gap_min), 0) / k.length);
-    const o = r.personal_offset_min;
-    $("knows").textContent = `Over ${k.length} nights, Twin’s guess at when you’d fall asleep was off by about ${miss} minutes. ` +
-      (Math.abs(o) < 10 ? "You sleep about when the model says, so tonight’s times stand."
-        : `You tend to fall asleep ${Math.abs(o)} minutes ${o > 0 ? "later" : "earlier"} than the model, so tonight’s times are adjusted for you.`);
+  if (r.latency_learned) {
+    const miss = k.length ? Math.round(k.reduce((a, c) => a + Math.abs(c.gap_min), 0) / k.length) : null;
+    $("knows").textContent = `You usually take about ${r.usual_latency_min} minutes to fall asleep, so Twin starts from that and adds only the extra wait of going to bed earlier than usual.` +
+      (miss == null ? "" : ` Over your last ${k.length} check-ins, its guess was off by about ${miss} minutes.`);
   } else {
-    $("knows").textContent = `Lime ticks are when you said you fell asleep. Add that to 3 nights with Log last night and Twin learns how you differ from the model. ${told} so far.`;
+    $("knows").textContent = `Lime ticks are when you said you fell asleep. Until you’ve told Twin 3 times, it assumes ${r.usual_latency_min ?? 15} minutes, typical for healthy teens. ${told} so far.`;
   }
 }
 

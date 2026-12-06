@@ -114,29 +114,53 @@ def _outside(nights):
     return [bool(n.get("outside")) for n in nights] if any(n.get("outside") for n in nights) else None
 
 
+DEFAULT_LATENCY = 15  # minutes to fall asleep at your usual bedtime until you've told Twin 3 times (lab teens: 12-16)
+
+
+def _usual_bed(nights):
+    return (sum(engine.evening(n["bed"]) for n in nights[-7:]) / len(nights[-7:])) % 24
+
+
+def _usual_latency(nights):
+    """Your own typical minutes to fall asleep, from check-ins; the population figure until there are 3."""
+    told = sorted(((n["asleep"] - n["bed"]) % 24) * 60 for n in nights if n.get("asleep") is not None)
+    told = [x for x in told if x < 180]
+    return round(told[len(told) // 2]) if len(told) >= 3 else DEFAULT_LATENCY, len(told)
+
+
+def _predict(m, state, t_end, nights, alarm):
+    """Anchor on how long *you* usually take to fall asleep, and let the model add only the extra delay
+    of going to bed earlier than usual. Checked on open Fitbit data (validate/fitbit.py): the raw model
+    put people awake ~36 min at their usual bedtime when the wearable saw ~8."""
+    base, _ = _usual_latency(nights)
+    ref = _tonight(m, state, t_end, _usual_bed(nights), alarm)
+    ref_lat = ref["latency_min"] if ref else 0
+
+    def at(bed):
+        r = _tonight(m, state, t_end, bed, alarm)
+        if not r:
+            return None
+        latency = base + max(0, r["latency_min"] - ref_lat)
+        asleep = (bed + latency / 60) % 24
+        slept = max(0.0, min(r["slept_h"] + engine.evening(r["asleep"]) - engine.evening(asleep), (alarm - asleep) % 24))
+        return dict(r, asleep=round(asleep, 2), latency_min=round(latency), slept_h=round(slept, 2))
+    return at
+
+
 def checks(nights, alarm, last=7):
-    """For nights where the user said when they fell asleep, what did the model predict from the nights before?"""
+    """For nights where the user said when they fell asleep, what did Twin predict from the nights before?"""
     out = []
     for i, n in enumerate(nights):
         if n.get("asleep") is None or i < 3:
             continue
         m, state, t_end, _ = engine.simulate([(x["bed"], x["wake"]) for x in nights[:i]], outside=_outside(nights[:i]))
-        r = _tonight(m, state, t_end, n["bed"], alarm)
+        r = _predict(m, state, t_end, nights[:i], alarm)(n["bed"])
         if not r:
             continue
         gap = ((n["asleep"] - r["asleep"] + 12) % 24 - 12) * 60
         out.append({"date": n.get("date"), "day": n.get("day"), "bed": n["bed"], "predicted": r["asleep"],
                     "actual": n["asleep"], "gap_min": round(gap)})
     return out[-last:]
-
-
-def _personalize(row, offset_min, alarm):
-    if not offset_min:
-        return row
-    asleep = (max(engine.evening(row["asleep"]) + offset_min / 60, engine.evening(row["bed"]))) % 24
-    slept = max(0.0, min(row["slept_h"] + (engine.evening(row["asleep"]) - engine.evening(asleep)), (alarm - asleep) % 24))
-    return dict(row, asleep=round(asleep, 2), latency_min=round((engine.evening(asleep) - engine.evening(row["bed"])) * 60),
-                slept_h=round(slept, 2))
 
 
 def analyze(nights, alarm=6.0, need=8.5):
@@ -146,7 +170,7 @@ def analyze(nights, alarm=6.0, need=8.5):
     dlmos = engine.dlmo_hours(m, trace)
     dlmo = dlmos[-1] if dlmos else None
     dlmo = None if dlmo is None else round(float(dlmo), 2)
-    temp_low = None if dlmo is None else round((dlmo + m.cbt_to_dlmo) % 24, 2)
+    temp_low = None if dlmo is None else round((dlmo + engine.CBT_TO_DLMO) % 24, 2)
 
     durations = [_duration(n) for n in nights]
     last7 = durations[-7:]
@@ -157,9 +181,9 @@ def analyze(nights, alarm=6.0, need=8.5):
     jetlag = (sum(free) / len(free) - sum(school) / len(school)) if free and school else None
 
     checked = checks(nights, alarm)
-    offset = round(sum(c["gap_min"] for c in checked) / len(checked)) if len(checked) >= 3 else None
-    rows = [_personalize(r, offset, alarm) for r in
-            (_tonight(m, state, t_end, (21 + q / 4) % 24, alarm) for q in range(17)) if r]
+    usual_latency, told = _usual_latency(nights)
+    at = _predict(m, state, t_end, nights, alarm)
+    rows = [r for r in (at((21 + q / 4) % 24) for q in range(17)) if r]
     best = max(rows, key=lambda r: (r["slept_h"], -r["latency_min"])) if rows else None
     last_day = next((n["day"] for n in reversed(nights) if n["day"]), None)
 
@@ -171,7 +195,7 @@ def analyze(nights, alarm=6.0, need=8.5):
         "alarm": alarm, "tonight": rows, "best": best,
         "plan": plan(m, state, t_end, pairs, [n["day"] for n in nights], alarm, need, best),
         "body_offset_h": None if dlmo is None else round(float(dlmo - reference_dlmo()), 1),
-        "checks": checked, "personal_offset_min": offset,
+        "checks": checked, "usual_latency_min": usual_latency, "latency_learned": told >= 3,
         "confidence": "low" if len(nights) < 10 else "medium",
     }
 

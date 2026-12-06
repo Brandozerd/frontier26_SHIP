@@ -71,11 +71,18 @@ def test_checks_compare_prediction_with_what_you_said():
     assert out and all(set(c) >= {"date", "predicted", "actual", "gap_min"} for c in out)
 
 
-def test_late_sleeper_gets_a_later_personal_offset():
-    early = twin.analyze(_dated(0), alarm=6.5)
-    late = twin.analyze(_dated(90), alarm=6.5)
-    assert late["personal_offset_min"] > early["personal_offset_min"]
-    assert late["best"]["asleep"] != early["best"]["asleep"] or late["tonight"] != early["tonight"]
+def test_twin_learns_how_long_you_take_to_fall_asleep():
+    quick = twin.analyze(_dated(5), alarm=6.5)
+    slow = twin.analyze(_dated(60), alarm=6.5)
+    assert quick["latency_learned"] and quick["usual_latency_min"] == 5 and slow["usual_latency_min"] == 60
+    bed = lambda r: next(t for t in r["tonight"] if t["bed"] == 23.5)
+    assert bed(slow)["latency_min"] - bed(quick)["latency_min"] == 55
+
+
+def test_untold_latency_uses_the_population_default_at_your_usual_bedtime():
+    nights = [{"day": None, "bed": 23.5, "wake": 6.5, "alarm": True}] * 7
+    row = next(t for t in twin.analyze(nights, alarm=6.5)["tonight"] if t["bed"] == 23.5)
+    assert row["latency_min"] == twin.DEFAULT_LATENCY
 
 
 def test_api_accepts_dated_nights():

@@ -124,6 +124,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .reset__head .lead { margin-top: 0; }
 .stats--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stat--plan dd { color: var(--color-accent); }
+.reset__evidence { max-width: 65ch; }
 .reset__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .reset__actions .help { min-height: 0; }
 

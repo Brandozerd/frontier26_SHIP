@@ -78,14 +78,20 @@ def simulate(nights, burn_in_days=14, outside=None):
     return m, state, t_end, trace[burn_in_days * int(24 / DT):]
 
 
+# Melatonin onset is read off the body-temperature low. The package's 7 h put a regular 11 pm sleeper's
+# onset at 8 pm, 3 h before sleep; measured onset is about 2 h before sleep in older teens and young
+# adults (Sletten 2010: 1.85-1.98 h; Crowley 2014: 2.05-2.17 h at 15 to 18+). 6 h matches that.
+CBT_TO_DLMO = 6.0
+
+
 def dlmo_hours(m, trace):
-    """Clock times of predicted melatonin onset (CBT min - 7h)."""
+    """Clock times of predicted melatonin onset (CBT min - CBT_TO_DLMO)."""
     xs = np.array([s[0] for _, s, _ in trace])
     ts = np.array([t for t, _, _ in trace])
     out = []
     for i in range(1, len(xs) - 1):
         if xs[i] < xs[i - 1] and xs[i] <= xs[i + 1]:
-            out.append((ts[i] - m.cbt_to_dlmo) % 24)
+            out.append((ts[i] - CBT_TO_DLMO) % 24)
     return out
 
 

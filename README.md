@@ -51,6 +51,36 @@ Hosted free on Vercel. Tests: `python -m pytest tests`.
 - **One week is not much.** Confidence is shown as low under ten nights.
 - Twin is a wellness tool, not medical advice.
 
+## Checked against research and real data
+
+Research notes and the full report are in `research_notes/` and `reports/Sleep timing data and benchmarks.md`.
+
+**Melatonin timing (published studies).** Measured melatonin onset comes about 2 hours before sleep in older
+teens and young adults: 1.85 to 1.98 h (Sletten 2010), 2.05 to 2.17 h at ages 15 to 18+ (Crowley 2014). Twin's
+first version put it 3 to 4 hours before sleep, so the readout was recalibrated (`engine.CBT_TO_DLMO`). A regular
+11 pm sleeper now gets 9 pm, 2 hours before sleep.
+
+**The reset (published studies).** The model says a perfectly followed week moves the clock about 1.8 hours earlier.
+Real teen trials measured less: 0.6 h over two weeks of earlier bedtimes plus weekend morning light (Crowley 2022),
+up to 1.0 h after a weekend of bright morning light (Misiunaite 2020). The page shows that next to the model's number.
+
+**Falling asleep (open data).** `validate/fitbit.py` replays the open Fitabase Fitbit data (Zenodo 53894, CC BY 4.0;
+784 nights, 22 adults). For each of 476 nights with 3+ nights before it, Twin predicts when sleep comes:
+
+| Prediction | Mean error | Median error |
+|---|---|---|
+| Raw model (first version) | 30 min | 8 min |
+| Bedtime + 15 minutes | 10 min | 11 min |
+| Bedtime + your own average so far | 6 min | 4 min |
+| Twin now: your usual time to fall asleep + the model's extra delay for an earlier bedtime | 11 min | 5 min |
+
+What it showed: the raw model kept people awake about 36 minutes at their usual bedtime when the wearable saw
+about 8, so Twin now starts from your own usual time to fall asleep (15 minutes, the lab figure for healthy teens,
+until you've checked in 3 times). Going to bed earlier than usual did not lengthen time to fall asleep in this
+data, which is Twin's central prediction, and Twin still loses to "your own average" there. But a Fitbit starts its
+sleep record when you go still, not when you get into bed, so it cannot see the lying-awake time Twin predicts.
+Settling that needs a diary of lights-out times, which is what Twin's check-in collects.
+
 ## AI tools and APIs used
 
 - **Claude Code** (Anthropic) helped design and write this project.
