@@ -110,9 +110,11 @@ against measured alertness or test scores.
 ## AI tools and APIs used
 
 - **Claude Code** (Anthropic) helped design and write this project.
-- **Claude API coach:** `coach.py` has a Claude-powered coach and a parser for very messy logs, with structured
-  output and an automatic fallback. It is **switched off in the free demo** (no paid API key); the demo uses the
-  rule-based coach and parser. Set `TWIN_AI=1` and `ANTHROPIC_API_KEY` to switch it on.
+- **AI coach and reader (OpenRouter, free models):** `coach.py` sends the twin's numbers to a free open
+  model (Google Gemma 4 31B, with OpenRouter's free router as backup) to write the coach note, and sends a typed
+  log there only when the rule-based reader can't parse it. Twin then shows what the AI read so you can check it.
+  If the key is missing or the free quota runs out, Twin falls back to the rule-based coach and reader. Set
+  `OPENROUTER_API_KEY` to switch it on.
 - **APIs and data:** the `circadian` package (Arcascope) and the Skeldon 2023 model. No user data is stored.
 
 ## Run it locally

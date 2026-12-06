@@ -280,11 +280,11 @@ function sweepClocks() {
 
 function setConfidence(r, ai) {
   $("confidence").textContent = `Confidence: ${r.confidence}. Based on ${r.nights.length} nights, with light estimated.` +
-    (ai ? " Written by Claude from your twin’s numbers." : " Log more nights to sharpen it.");
+    (ai ? " Written by an open AI model from your twin’s numbers." : " Log more nights to sharpen it.");
 }
 
 let coachRun = 0;
-async function askClaude(r) {
+async function askCoach(r) {
   const run = ++coachRun, box = $("coach");
   box.setAttribute("aria-busy", "true");
   try {
@@ -372,7 +372,7 @@ function show(data, demo) {
   renderResults(data);
   renderCompare(data);
   if (!demo) renderHistory(data);
-  if (data.ai) askClaude(data);
+  if (data.ai) askCoach(data);
 }
 
 async function analyzeHistory() {
@@ -417,7 +417,8 @@ async function build() {
     for (const n of dated) history[n.date] = { ...history[n.date], bed: n.bed, wake: n.wake, alarm: n.alarm };
     saveHistory();
     const label = (s) => { const d = fromIso(s); return `${DAY_NAMES[DOW[d.getDay()]]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
-    help.textContent = `Saved as the nights of ${label(dated[0].date)} to ${label(dated[dated.length - 1].date)}. Wrong dates? Remove them in the calendar below.`;
+    const read = data.ai ? `Twin’s AI read your log as: ${data.nights.map((n) => `${n.day ? DAY_NAMES[n.day] + " " : ""}bed ${clock(n.bed)}, up ${clock(n.wake)}`).join("; ")}. Wrong? Fix that line and build again. ` : "";
+    help.textContent = read + `Saved as the nights of ${label(dated[0].date)} to ${label(dated[dated.length - 1].date)}. Wrong dates? Remove them in the calendar below.`;
     saveLog();
     await analyzeHistory();
   } catch {

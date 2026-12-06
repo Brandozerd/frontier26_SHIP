@@ -44,7 +44,7 @@ def build_twin(body: LogIn):
     try:
         nights = twin.parse_log(body.text)
     except twin.ParseError as e:
-        nights = coach.parse_log(body.text)  # Claude reads messy logs; None without a key
+        nights = coach.parse_log(body.text)  # an open model reads messy logs; None without a key
         if not nights:
             raise HTTPException(422, {"why": e.why, "line": e.line})
     return dict(twin.analyze(nights, alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at), ai=coach.enabled())
@@ -53,9 +53,12 @@ def build_twin(body: LogIn):
 @app.post("/api/parse")
 def parse(body: LogIn):
     try:
-        return {"nights": twin.parse_log(body.text)}
+        return {"nights": twin.parse_log(body.text), "ai": False}
     except twin.ParseError as e:
-        raise HTTPException(422, {"why": e.why, "line": e.line})
+        nights = coach.parse_log(body.text)  # an open model reads messy logs; None without a key
+        if not nights:
+            raise HTTPException(422, {"why": e.why, "line": e.line})
+        return {"nights": nights, "ai": True}
 
 
 @app.post("/api/coach")
@@ -67,7 +70,7 @@ def ai_coach(results: dict):
 
 @app.get("/api/health")
 def health():
-    return {"ai_on": coach.enabled(), "model": coach.MODEL, "last_error": coach.last_error}
+    return {"ai_on": coach.enabled(), "models": coach.MODELS, "last_error": coach.last_error}
 
 
 @app.get("/api/sample")

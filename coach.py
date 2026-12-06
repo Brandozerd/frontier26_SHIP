@@ -1,50 +1,63 @@
-"""Claude helpers for Twin: a plain-English coach, and a parser for messy sleep logs.
+"""AI helpers for Twin: a plain-English coach, and a parser for messy sleep logs.
 
-Off by default. Set TWIN_AI=1 and ANTHROPIC_API_KEY to switch it on. When off, or when a
-call fails, both return None and the app uses the rule-based coach and the regex parser.
+Uses free open models through OpenRouter. Off until OPENROUTER_API_KEY is set. When off, or when a
+call fails or hits the free quota, both return None and the app uses the rule-based coach and parser.
 """
 import json
 import os
+import re
+import urllib.error
+import urllib.request
 from typing import Literal, Optional
 
-import anthropic
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-MODEL = os.environ.get("TWIN_MODEL", "claude-opus-5-5")
-FALLBACK = dict(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+URL = "https://openrouter.ai/api/v1/chat/completions"
+MODELS = os.environ.get("TWIN_MODELS", "google/gemma-4-31b-it:free,openrouter/free").split(",")
 
-_client = None
 last_error = None  # shown on /api/health, never includes the key
 
 
 def enabled():
-    return os.environ.get("TWIN_AI") == "1" and bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return bool(os.environ.get("OPENROUTER_API_KEY", "").strip())
 
 
-def _get_client():
-    global _client
-    if _client is None:
-        key = os.environ["ANTHROPIC_API_KEY"].strip().strip('"').strip()  # pasted keys often carry spaces or quotes
-        _client = anthropic.Anthropic(api_key=key, timeout=25.0, max_retries=1)
-    return _client
+def _key():
+    return os.environ["OPENROUTER_API_KEY"].strip().strip('"').strip()  # pasted keys often carry spaces or quotes
+
+
+def _json(text):
+    m = re.search(r"\{.*\}", text or "", re.S)  # models sometimes wrap JSON in prose or code fences
+    return json.loads(m.group(0)) if m else None
 
 
 def _parse(system, user, schema, max_tokens):
+    global last_error
     if not enabled():
         return None
+    body = {
+        "models": [m.strip() for m in MODELS if m.strip()],
+        "max_tokens": max_tokens, "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system + "\n\nReply with one JSON object only, matching this schema:\n"
+                + json.dumps(schema.model_json_schema())},
+            {"role": "user", "content": user},
+        ],
+    }
+    req = urllib.request.Request(URL, json.dumps(body).encode(), {
+        "Authorization": f"Bearer {_key()}", "Content-Type": "application/json",
+        "X-Title": "Twin",
+    })
     try:
-        r = _get_client().beta.messages.parse(
-            model=MODEL, max_tokens=max_tokens, system=system,
-            messages=[{"role": "user", "content": user}],
-            output_format=schema, output_config={"effort": "low"}, **FALLBACK,
-        )
-    except anthropic.APIError as e:
-        global last_error
-        last_error = f"{type(e).__name__}: {getattr(e, 'message', str(e))[:200]}"
-        return None
-    if r.stop_reason in ("refusal", "max_tokens"):
-        return None
-    return r.parsed_output
+        with urllib.request.urlopen(req, timeout=25) as r:
+            data = json.load(r)
+        return schema.model_validate(_json(data["choices"][0]["message"]["content"]))
+    except urllib.error.HTTPError as e:
+        last_error = f"HTTP {e.code}"
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError, ValidationError) as e:
+        last_error = type(e).__name__
+    return None
 
 
 # Coach
