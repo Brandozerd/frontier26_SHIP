@@ -13,7 +13,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, ValidationError
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
-MODELS = os.environ.get("TWIN_MODELS", "google/gemma-4-31b-it:free,openrouter/free").split(",")
+MODELS = os.environ.get("TWIN_MODELS", "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,openrouter/free").split(",")
 
 last_error = None  # shown on /api/health, never includes the key
 
@@ -60,6 +60,7 @@ def _ask(model, system, user, schema, max_tokens):
     body = {
         "model": model,
         "max_tokens": max_tokens, "temperature": 0.2,
+        "reasoning": {"effort": "low"},  # reasoning models otherwise spend the whole budget thinking
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": system + "\n\nReply with one JSON object only, matching this schema:\n"
@@ -111,8 +112,15 @@ Twin is a wellness tool, not medical advice: never diagnose, and suggest a docto
 very little sleep for many nights."""
 
 
+KEEP = ("melatonin_onset", "temp_low", "window_opens", "debt_h", "need_h", "avg_h", "social_jetlag_h",
+        "alarm", "best", "plan", "body_offset_h", "usual_latency_min", "confidence", "exam")
+
+
 def coach(results):
-    out = _parse(COACH_SYSTEM, json.dumps(results, separators=(",", ":")), CoachOut, 1500)
+    slim = {k: results[k] for k in KEEP if k in results}  # curves and per-night rows only slow free models down
+    if isinstance(slim.get("plan"), list):
+        slim["plan"] = slim["plan"][:7]
+    out = _parse(COACH_SYSTEM, json.dumps(slim, separators=(",", ":")), CoachOut, 4000)
     paras = [p.strip() for p in out.paragraphs if p.strip()] if out else []
     return paras[:4] or None
 

@@ -288,8 +288,12 @@ async function askCoach(r) {
   const run = ++coachRun, box = $("coach");
   box.setAttribute("aria-busy", "true");
   try {
-    const res = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r) });
-    const { paragraphs } = res.ok ? await res.json() : {};
+    let paragraphs = null;
+    for (let tries = 0; tries < 2 && !paragraphs && run === coachRun; tries++) {  // free models are busy now and then
+      if (tries) await new Promise((ok) => setTimeout(ok, 2500));
+      const res = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r) });
+      ({ paragraphs } = res.ok ? await res.json() : {});
+    }
     if (run !== coachRun || !paragraphs) return;
     box.replaceChildren(...paragraphs.map((t) => Object.assign(document.createElement("p"), { textContent: t })));
     setConfidence(r, true);
