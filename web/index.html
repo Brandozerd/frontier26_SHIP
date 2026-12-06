@@ -40,12 +40,11 @@
             </div>
             <div class="field">
               <label for="need">Sleep you need</label>
-              <select id="need" name="need" class="input">
-                <option value="8">8 hours</option>
-                <option value="8.5" selected>8.5 hours</option>
-                <option value="9">9 hours</option>
-                <option value="9.5">9.5 hours</option>
-              </select>
+              <div class="unit-input">
+                <input id="need" name="need" class="input" type="number" inputmode="decimal" min="5" max="11" step="0.25" value="8.5" aria-describedby="need-help">
+                <span class="unit-input__u" aria-hidden="true">hours</span>
+              </div>
+              <p class="help" id="need-help">Teens need 8 to 10, adults 7 or more.</p>
             </div>
           </div>
 

@@ -34,12 +34,15 @@ h2 { color: var(--color-ink); font-size: var(--text-xl); }
 .log { display: grid; gap: var(--space-lg); margin-top: var(--space-xl); }
 .log__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md); }
 .log__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-.field { display: grid; gap: var(--space-xs); }
+.field { display: grid; gap: var(--space-xs); align-content: start; }
 .field label { color: var(--color-ink); font-size: var(--text-sm); font-weight: 400; }
 .help { min-height: 1lh; font-size: var(--text-sm); color: var(--color-muted); }
 .help[data-error] { color: var(--color-error); }
 
 .input { width: 100%; min-height: 44px; padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); font: 300 var(--text-md)/1.5 var(--font-body); outline: 2px solid transparent; outline-offset: -3px; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.unit-input { position: relative; }
+.unit-input .input { padding-right: 4.5rem; }
+.unit-input__u { position: absolute; right: var(--space-sm); top: 50%; transform: translateY(-50%); color: var(--color-muted); font-size: var(--text-sm); pointer-events: none; }
 .input--area { min-height: 11rem; resize: vertical; font-variant-numeric: tabular-nums; }
 .input::placeholder { color: var(--color-muted); }
 .input:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-2); }

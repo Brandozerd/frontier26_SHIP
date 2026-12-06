@@ -300,6 +300,26 @@ function assignDates(nights) {
   });
 }
 
+function needHours() {
+  const v = Number($("need").value);
+  return Number.isFinite(v) && v >= 5 && v <= 11 ? Math.round(v * 4) / 4 : 8.5;
+}
+let needTimer = null;
+$("need").addEventListener("input", () => {
+  const v = Number($("need").value), ok = $("need").value !== "" && v >= 5 && v <= 11;
+  ok ? $("need").removeAttribute("aria-invalid") : $("need").setAttribute("aria-invalid", "true");
+  $("need-help").textContent = ok ? "Teens need 8 to 10, adults 7 or more." : "Pick between 5 and 11 hours.";
+  $("need-help").toggleAttribute("data-error", !ok);
+  if (!ok || !lastBody || results.hidden) return;
+  clearTimeout(needTimer);
+  needTimer = setTimeout(async () => {
+    saveLog();
+    try {
+      const [res, data] = await post("/api/twin", { ...lastBody, need: needHours(), exam_day: undefined, exam_at: undefined });
+      if (res.ok) show(data, lastBody.text != null);
+    } catch {}
+  }, 500);
+});
 function alarmHours() { const [hh, mm] = $("alarm").value.split(":").map(Number); return hh + (mm || 0) / 60; }
 const toHours = (v) => { if (!v) return null; const [h, m] = v.split(":").map(Number); return h + m / 60; };
 
@@ -331,7 +351,7 @@ async function analyzeHistory() {
   });
   if (nights.length < 3) return false;
   drawLoading();
-  const [res, data] = await post("/api/twin", { nights, alarm: alarmHours(), need: Number($("need").value) });
+  const [res, data] = await post("/api/twin", { nights, alarm: alarmHours(), need: needHours() });
   if (!res.ok) throw new Error("model");
   show(data, false);
   return true;
@@ -351,7 +371,7 @@ async function build() {
   drawLoading();
   try {
     if (text === (await getSample()).trim()) {
-      const [res, data] = await post("/api/twin", { text, alarm: alarmHours(), need: Number($("need").value) });
+      const [res, data] = await post("/api/twin", { text, alarm: alarmHours(), need: needHours() });
       if (!res.ok) throw new Error("model");
       return show(data, true);
     }
@@ -458,7 +478,7 @@ function nightDetail(date) {
 }
 
 function renderCal() {
-  const need = Number($("need").value), y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const need = needHours(), y = calMonth.getFullYear(), m = calMonth.getMonth();
   $("cal-name").textContent = `${MONTHS[m]} ${y}`;
   const cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((t) => Object.assign(document.createElement("span"), { className: "cal__dow", textContent: t }));
   const lead = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -766,7 +786,7 @@ let friend = null;
 async function loadFriend() {
   if (!friendWeek || friend) return friend;
   const res = await fetch("/api/twin", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nights: friendWeek, alarm: alarmHours(), need: Number($("need").value) }) });
+    body: JSON.stringify({ nights: friendWeek, alarm: alarmHours(), need: needHours() }) });
   friend = res.ok ? await res.json() : null;
   return friend;
 }
@@ -800,7 +820,7 @@ async function start() {
     if (await analyzeHistory()) return;
     renderHistory({});
     const f = await loadFriend().catch(() => null);
-    const data = f || (await post("/api/twin", { text: await getSample(), alarm: alarmHours(), need: Number($("need").value) }).then(([res, d]) => res.ok ? d : null));
+    const data = f || (await post("/api/twin", { text: await getSample(), alarm: alarmHours(), need: needHours() }).then(([res, d]) => res.ok ? d : null));
     if (!data) return drawEmpty();
     drawFull(data);
     scrubWrap.hidden = true;
