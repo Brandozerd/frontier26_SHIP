@@ -63,7 +63,7 @@ Hosted free on Vercel. Tests: `python -m pytest tests`.
   parent or guardian knows if you're under 18. Your log is sent to Twin's server to run the model and is not kept:
   no accounts, no database, no logging of request bodies (Vercel records that a request happened, not its content).
   History and check-ins stay in your browser. A friend link carries the week after the `#` in the URL, which
-  browsers do not send to servers; anyone you give the link to can read that week. The page has a Privacy section.
+  browsers do not send to servers, and expires after 7 days; until then anyone you give the link to can read that week. The page has a Privacy section.
 - Twin is a wellness tool, not medical advice.
 
 ## Checked against research and real data

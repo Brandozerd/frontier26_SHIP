@@ -7,7 +7,7 @@ import engine
 
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 FREE_NIGHTS = {"fri", "sat"}  # no school the next morning
-TIME = r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?"
+TIME = r"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?"
 
 
 class ParseError(ValueError):
@@ -35,6 +35,11 @@ DAY_RE = r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*"
 
 
 def _clean(s):
+    s = re.sub(r"\b([ap])\.\s?m\.?", r"\1m", s)                       # "p.m." -> "pm"
+    s = re.sub(r"\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|mins?|minutes?)\b", " ", s)  # durations are not times
+    s = re.sub(r"\bhalf past (\d{1,2})\b", r"\1:30", s)
+    s = re.sub(r"\bquarter past (\d{1,2})\b", r"\1:15", s)
+    s = re.sub(r"\bquarter to (\d{1,2})\b", lambda m: f"{(int(m.group(1)) - 1) % 12 or 12}:45", s)
     s = re.sub(r"\bmidnight\b", "12am", s)
     return re.sub(r"\bnoon\b", "12pm", s)
 

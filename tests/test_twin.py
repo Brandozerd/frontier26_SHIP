@@ -129,3 +129,35 @@ def test_exam_plan_beats_carrying_on():
     r = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, exam_day="thu", exam_at=8.0)["exam"]
     assert [n["day"] for n in r["nights"]] == ["mon", "tue", "wed"]
     assert r["plan_score"] > r["usual_score"]
+
+
+# Wording students actually type, checked line by line (bed, wake)
+PHRASINGS = [
+    ("went to bed around 1 after the game, alarm 6:30", 1, 6.5),
+    ("monday: slept 11:30pm - 7am", 23.5, 7),
+    ("wednesday fell asleep at like 2 woke up at 10", 2, 10),
+    ("thurs bed 11 up 6", 23, 6),
+    ("fri 1:30-9:30", 1.5, 9.5),
+    ("sat crashed 3am woke noon", 3, 12),
+    ("mon 23:30 - 06:30", 23.5, 6.5),
+    ("fri asleep 2ish up 11ish", 2, 11),
+    ("tuesday slept from midnight to 6", 0, 6),
+    ("wed in bed by 11:45, alarm 6:15", 23.75, 6.25),
+    ("thu 12.30 - 6.30", 0.5, 6.5),
+    ("sat went to bed at half past 12 woke at 9", 0.5, 9),
+    ("mon quarter to 12 to 7", 23.75, 7),
+    ("tue bed 11:15 p.m. woke 6 a.m.", 23.25, 6),
+    ("wed 11 PM - 6 AM", 23, 6),
+    ("fri stayed up till 3, slept in till 12", 3, 12),
+]
+
+
+@pytest.mark.parametrize("line,bed,wake", PHRASINGS)
+def test_student_wording(line, bed, wake):
+    n = twin.parse_log(line + "\nbed 11 woke 7\nbed 11 woke 7")[0]
+    assert (n["bed"], n["wake"]) == (bed, wake)
+
+
+def test_a_duration_is_not_a_bedtime():
+    with pytest.raises(twin.ParseError):
+        twin.parse_log("mon slept 7 hours, bed 11:30\nbed 11 woke 7\nbed 11 woke 7")

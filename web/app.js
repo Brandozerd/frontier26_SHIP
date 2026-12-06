@@ -762,14 +762,17 @@ $("share-card").addEventListener("click", async () => {
 
 /* Compare with a friend: the week travels inside the link, nothing is uploaded */
 const DAY_I = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const LINK_DAYS = 7;  // a friend link stops working a week after it is made
+const today = () => Math.floor(Date.now() / 86400000);
 function encodeWeek(nights) {
   const packed = nights.slice(-7).map((n) => [n.day ? DAY_I.indexOf(n.day) : -1, Math.round(n.bed * 4), Math.round(n.wake * 4)]);
-  return btoa(JSON.stringify(packed)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(JSON.stringify({ e: today() + LINK_DAYS, n: packed })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function decodeWeek(code) {
   try {
-    const arr = JSON.parse(atob(code.replace(/-/g, "+").replace(/_/g, "/")));
-    const nights = arr.filter((x) => Array.isArray(x) && x.length === 3).slice(-7).map(([d, b, w]) => ({
+    const box = JSON.parse(atob(code.replace(/-/g, "+").replace(/_/g, "/")));
+    if (!box || !Array.isArray(box.n) || !(box.e >= today())) return null;  // links without a date, or past it, expire
+    const nights = box.n.filter((x) => Array.isArray(x) && x.length === 3).slice(-7).map(([d, b, w]) => ({
       day: DAY_I[d] ?? null, bed: ((b / 4) % 24 + 24) % 24, wake: ((w / 4) % 24 + 24) % 24, alarm: false,
     }));
     return nights.length >= 3 && nights.every((n) => Number.isFinite(n.bed) && Number.isFinite(n.wake)) ? nights : null;
@@ -778,11 +781,13 @@ function decodeWeek(code) {
 $("friend-link").addEventListener("click", async () => {
   if (!current) return;
   const url = `${location.origin}${location.pathname}#f=${encodeWeek(current.nights)}`;
-  try { await navigator.clipboard.writeText(url); $("share-help").textContent = "Link copied. Send it to a friend: their clock opens next to yours."; }
-  catch { $("share-help").textContent = `Copy this link: ${url}`; }
+  try { await navigator.clipboard.writeText(url); $("share-help").textContent = "Link copied. It works for 7 days. Send it to a friend: their clock opens next to yours."; }
+  catch { $("share-help").textContent = `Copy this link (it works for 7 days): ${url}`; }
 });
 
-const friendWeek = decodeWeek((location.hash.match(/f=([\w-]+)/) || [])[1] || "");
+const friendCode = (location.hash.match(/f=([\w-]+)/) || [])[1] || "";
+const friendWeek = decodeWeek(friendCode);
+if (friendCode && !friendWeek) $("share-help").textContent = "That friend link has expired. Links work for 7 days; ask for a new one.";
 let friend = null;
 async function loadFriend() {
   if (!friendWeek || friend) return friend;
@@ -826,7 +831,8 @@ async function start() {
     drawFull(data);
     scrubWrap.hidden = true;
     dial.dataset.state = "demo";
-    caption.textContent = f ? "A friend’s week. Log yours to see how your body clocks compare." : "A sample week. Log yours to draw your own.";
+    caption.textContent = f ? "A friend’s week. Log yours to see how your body clocks compare."
+      : friendCode ? "That friend link has expired, so this is a sample week. Links work for 7 days." : "A sample week. Log yours to draw your own.";
   } catch { drawEmpty(); }
 }
 
