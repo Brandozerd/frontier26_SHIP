@@ -57,6 +57,9 @@ Hosted free on Vercel. Tests: `python -m pytest tests`.
   removed from the calendar.
 - **Nights live in one browser.** Nothing leaves your device. *Fix:* save a backup file and restore it elsewhere.
 - **One week is not much.** Confidence is shown as low under ten nights.
+- **Privacy.** Your log is sent to Twin's server to run the model and is not stored there. History and check-ins
+  stay in your browser. A friend link carries the week in the part of the URL after `#`, which browsers do not send
+  to servers; anyone you give the link to can read that week.
 - Twin is a wellness tool, not medical advice.
 
 ## Checked against research and real data
@@ -82,12 +85,29 @@ up to 1.0 h after a weekend of bright morning light (Misiunaite 2020). The page 
 | Bedtime + your own average so far | 6 min | 4 min |
 | Twin now: your usual time to fall asleep + the model's extra delay for an earlier bedtime | 11 min | 5 min |
 
-What it showed: the raw model kept people awake about 36 minutes at their usual bedtime when the wearable saw
-about 8, so Twin now starts from your own usual time to fall asleep (15 minutes, the lab figure for healthy teens,
-until you've checked in 3 times). Going to bed earlier than usual did not lengthen time to fall asleep in this
-data, which is Twin's central prediction, and Twin still loses to "your own average" there. But a Fitbit starts its
-sleep record when you go still, not when you get into bed, so it cannot see the lying-awake time Twin predicts.
-Settling that needs a diary of lights-out times, which is what Twin's check-in collects.
+Split by bedtime (`validate/fitbit.py` prints this too):
+
+| Mean error, minutes | Usual bedtime (371 nights) | Earlier than usual (105 nights) |
+|---|---|---|
+| Bedtime + 15 minutes | 10 | 11 |
+| Your own average | 5 | 8 |
+| Twin | 5 | 33 |
+
+What it showed, plainly:
+
+- **At your usual bedtime, Twin ties your own average**, because it now starts from your own usual time to fall
+  asleep (15 minutes, the lab figure for healthy teens, until you've checked in 3 times). The raw model alone was
+  30 minutes off.
+- **Before an earlier bedtime, the model warns you'll lie awake ~30 minutes longer. The wearables saw ~3** (7 to 10
+  minutes). The direction matches; the size does not. Fitted to this data person by person, the best weight for the
+  model's extra delay is zero. Two reasons it might still be right: a Fitbit starts its sleep record when you go
+  still, not when you get into bed, so it is blind to exactly this lying-awake time; and these are adults who chose
+  their own bedtimes, not teens told to go to bed early. Two reasons it might be wrong: the model is a population
+  model, and its "forbidden zone" before sleep may be narrower in real people. Settling it needs lights-out times,
+  which is what Twin's check-in collects. Until then, Twin shows these warnings as model estimates.
+- **So why not just use your average?** Because your average can only repeat last week. It cannot say what an
+  earlier bedtime, a week of morning light or an exam on Thursday will do to your clock. That is Twin's job, and it
+  is the part that still needs real-world proof.
 
 **Alertness.** The model falls asleep when sleep pressure crosses a threshold set by the body clock. Twin's
 alertness score is how far below that threshold you are, scaled so a well-rested regular sleeper at their best is

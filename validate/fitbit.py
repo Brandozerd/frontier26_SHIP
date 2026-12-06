@@ -82,7 +82,8 @@ def main(folder):
                              "hybrid": gap(app["asleep"], n.asleep) if app else gap(r["asleep"], n.asleep),
                              "twin_signed": signed(r["asleep"], n.asleep), "twin": gap(r["asleep"], n.asleep), "plus15": gap(n.bed + 0.25, n.asleep),
                              "own_mean": gap(n.bed + past_lat / 60, n.asleep), "latency": n.latency,
-                             "twin_latency": r["latency_min"]})
+                             "twin_latency": r["latency_min"],
+                             "extra": (app["latency_min"] - twin._usual_latency(told)[0]) if app else 0})
     res = pd.DataFrame(rows).sort_values(["id", "night"])
     # What the app does after check-ins: shift Twin by your average miss so far (needs 3 earlier checks)
     res["personal"] = res.groupby("id")["twin_signed"].transform(
@@ -104,6 +105,10 @@ def main(folder):
         if len(g):
             print(f"  {label:24s} n={len(g):3d}  Twin {g.twin.mean():4.0f}  own average {g.own_mean.mean():4.0f}  "
                   f"hybrid {g.hybrid.mean():4.0f}  measured latency {g.latency.mean():3.0f}  Twin latency {g.twin_latency.mean():3.0f}")
+    print("\nWhere Twin's model adds a delay (an earlier bedtime than usual) and where it does not:")
+    for label, g in [("usual bedtime", res[res.extra <= 0]), ("model adds delay", res[res.extra > 0])]:
+        print(f"  {label:18s} n={len(g):3d}  Twin {g.hybrid.mean():4.0f}  own average {g.own_mean.mean():4.0f}  "
+              f"bedtime+15 {g.plus15.mean():4.0f}  measured latency {g.latency.mean():3.0f}")
     res.to_csv(Path(folder) / "twin_validation.csv", index=False)
     return res
 

@@ -133,8 +133,11 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .reset__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .reset__actions .help { min-height: 0; }
 
-.how { display: grid; gap: var(--space-md); padding-block: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
+.how { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); padding-block: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
 .how p { max-width: 65ch; }
+.how__table { max-width: 65ch; }
+.how__table th { white-space: normal; vertical-align: bottom; }
+.how__table td.num, .how__table th + th { text-align: right; }
 
 .foot { display: flex; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
 .foot a { color: var(--color-ink-2); }

@@ -193,6 +193,7 @@
             </div>
           </dl>
           <ol class="exam__nights" id="exam-nights"></ol>
+          <p class="help">Scores are the model&rsquo;s estimate of alertness at that hour, not a tested result.</p>
         </div>
       </section>
 
@@ -233,7 +234,7 @@
 
       <section class="share" aria-labelledby="share-title">
         <h2 id="share-title">Share your twin</h2>
-        <p>A card with where your body lives and tonight’s bedtime, or a link that lays a friend’s week over yours. Nothing is uploaded: your week travels inside the link.</p>
+        <p>A card with where your body lives and tonight’s bedtime, or a link that lays a friend’s week over yours. Nothing is stored: your week travels inside the link.</p>
         <div class="share__actions">
           <button class="btn" type="button" id="share-card">Share my card</button>
           <button class="btn btn--line" type="button" id="friend-link">Copy a link for a friend</button>
@@ -272,8 +273,20 @@
     <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>
       <p>Twin replays your nights through a published model of the human body clock and sleep pressure (Skeldon and colleagues, 2023), run with the open-source circadian package. It then asks the model what happens if you go to bed at each time tonight, and runs a week of earlier light and bedtimes forward to see where your clock would land.</p>
-      <p>Checked against research: melatonin timing is calibrated to studies of teens and young adults, and fall-asleep predictions were tested on 476 nights of open Fitbit data, where starting from your own usual time cut the error from 30 to 11 minutes.</p>
-      <p>Light is estimated, not measured, so treat every time as a guide. Twin is a wellness tool, not medical advice.</p>
+      <p>Melatonin timing is calibrated to studies of teens and young adults. Fall-asleep times were tested on 476 nights of open Fitbit data from 16 adults, against two simple guesses Twin has to beat:</p>
+      <table class="table how__table">
+        <thead>
+          <tr><th scope="col">Minutes off, on average</th><th scope="col">Usual bedtime (371 nights)</th><th scope="col">Earlier than usual (105 nights)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Bedtime + 15 minutes</td><td class="num">10</td><td class="num">11</td></tr>
+          <tr><td>Your own average</td><td class="num">5</td><td class="num">8</td></tr>
+          <tr><td>Twin</td><td class="num">5</td><td class="num">33</td></tr>
+        </tbody>
+      </table>
+      <p>At your usual bedtime Twin matches your own average, because it starts from it. Before an earlier bedtime the model warns you will lie awake about half an hour longer; the wearables saw about 3 minutes longer. A Fitbit only starts counting once you lie still, so it cannot see that time awake, and the model may also overstate it. Treat those warnings, the alertness curve and exam scores as model estimates: none has been checked against measured alertness or test results.</p>
+      <p>Your average can only repeat last week. Twin is for the questions it cannot answer: what an earlier bedtime, morning light or an exam week would do to your clock.</p>
+      <p>Your log is sent to Twin&rsquo;s server to run the model and is not kept there; your history stays in this browser. Light is estimated unless you report it. Twin is a wellness tool, not medical advice.</p>
     </section>
   </main>
 
