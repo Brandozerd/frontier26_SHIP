@@ -45,11 +45,20 @@ def _reshape(raw, schema):
 
 
 def _parse(system, user, schema, max_tokens):
-    global last_error
+    """Try each free model in turn: free models sometimes reply empty or off-format instead of failing."""
     if not enabled():
         return None
+    for model in [m.strip() for m in MODELS if m.strip()]:
+        out = _ask(model, system, user, schema, max_tokens)
+        if out is not None:
+            return out
+    return None
+
+
+def _ask(model, system, user, schema, max_tokens):
+    global last_error
     body = {
-        "models": [m.strip() for m in MODELS if m.strip()],
+        "model": model,
         "max_tokens": max_tokens, "temperature": 0.2,
         "response_format": {"type": "json_object"},
         "messages": [
@@ -63,19 +72,19 @@ def _parse(system, user, schema, max_tokens):
         "X-Title": "Twin",
     })
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
+        with urllib.request.urlopen(req, timeout=20) as r:
             data = json.load(r)
         raw = _json(data["choices"][0]["message"]["content"])
         try:
             return schema.model_validate(raw)
         except ValidationError:
-            last_error = f"shape: {sorted(raw) if isinstance(raw, dict) else type(raw).__name__}"  # keys only, never content
+            last_error = f"{model} shape: {sorted(raw) if isinstance(raw, dict) else type(raw).__name__}"  # keys only, never content
             fixed = _reshape(raw, schema)
             return schema.model_validate(fixed) if fixed is not None else None
     except urllib.error.HTTPError as e:
-        last_error = f"HTTP {e.code}"
+        last_error = f"{model} HTTP {e.code}"
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError, ValidationError) as e:
-        last_error = type(e).__name__
+        last_error = f"{model} {type(e).__name__}"
     return None
 
 

@@ -32,7 +32,7 @@ def test_reads_json_wrapped_in_prose(key, monkeypatch):
     monkeypatch.setattr(coach.urllib.request, "urlopen", fake)
     assert coach.parse_log("crashed around 1ish, alarm 6:45, three nights") == nights
     assert seen["auth"] == "Bearer sk-test"
-    assert seen["body"]["models"][0].endswith(":free")
+    assert seen["body"]["model"].endswith(":free")
 
 
 def test_bad_or_failed_replies_fall_back(key, monkeypatch):
@@ -41,7 +41,7 @@ def test_bad_or_failed_replies_fall_back(key, monkeypatch):
     def quota(req, timeout):
         raise urllib.error.HTTPError(coach.URL, 429, "rate limited", {}, None)
     monkeypatch.setattr(coach.urllib.request, "urlopen", quota)
-    assert coach.coach({"a": 1}) is None and coach.last_error == "HTTP 429"
+    assert coach.coach({"a": 1}) is None and coach.last_error.endswith("HTTP 429")
 
 
 def test_coach_paragraphs(key, monkeypatch):
@@ -54,3 +54,13 @@ def test_coach_accepts_renamed_or_text_shapes(key, monkeypatch):
     assert coach.coach({"a": 1}) == ["One.", "Two."]
     monkeypatch.setattr(coach.urllib.request, "urlopen", lambda req, timeout: reply('{"text": "One.\\n\\nTwo."}'))
     assert coach.coach({"a": 1}) == ["One.", "Two."]
+
+
+def test_empty_reply_tries_next_model(key, monkeypatch):
+    calls = []
+    def fake(req, timeout):
+        calls.append(json.loads(req.data)["model"])
+        return reply("" if len(calls) == 1 else '{"paragraphs": ["Backup."]}')
+    monkeypatch.setattr(coach.urllib.request, "urlopen", fake)
+    assert coach.coach({"a": 1}) == ["Backup."]
+    assert calls == coach.MODELS[:2]
