@@ -74,7 +74,12 @@ def _ask(model, system, user, schema, max_tokens):
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             data = json.load(r)
-        raw = _json(data["choices"][0]["message"]["content"])
+        choice = data["choices"][0]
+        text = choice["message"].get("content") or ""
+        raw = _json(text)
+        if raw is None:
+            last_error = f"{model} empty: finish={choice.get('finish_reason')} len={len(text)} via={data.get('model')}"
+            return None
         try:
             return schema.model_validate(raw)
         except ValidationError:
