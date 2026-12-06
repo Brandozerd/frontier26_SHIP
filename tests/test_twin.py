@@ -51,9 +51,9 @@ def test_reset_plan_moves_the_clock_earlier():
     r = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, need=8.5)
     p = r["plan"]
     assert [n["day"] for n in p["nights"]] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-    assert p["nights"][-1]["bed"] == p["target_bed"] == 22.0
+    assert p["target_bed"] == 22.0
+    assert p["final_bed"] == p["nights"][-1]["bed"] and p["reaches_target"] == (p["final_bed"] == 22.0)
     assert p["plan"]["melatonin_onset"] < p["usual"]["melatonin_onset"]
-    assert p["plan"]["asleep"] <= p["usual"]["asleep"]
 
 
 def _dated(asleep_late_min=45):
@@ -84,3 +84,18 @@ def test_api_accepts_dated_nights():
     r = TestClient(api.app).post("/api/twin", json={"nights": _dated(), "alarm": 6.5, "need": 8.5})
     assert r.status_code == 200
     assert "body_offset_h" in r.json() and r.json()["checks"]
+
+
+@pytest.mark.parametrize("bed", [23.5, 1.5])
+def test_reset_never_asks_for_a_bedtime_you_would_lie_awake_at(bed):
+    nights = [{"day": d, "bed": bed, "wake": 6.5, "alarm": True} for d in ["mon", "tue", "wed", "thu", "sun"]]
+    p = twin.analyze(nights, alarm=6.5, need=8.5)["plan"]
+    assert all(n["latency_min"] is not None and n["latency_min"] <= twin.MAX_LATENCY for n in p["nights"])
+    assert p["plan"]["slept_h"] > p["usual"]["slept_h"]
+
+
+def test_morning_light_moves_the_clock_earlier():
+    nights = twin.parse_log(twin.SAMPLE)
+    before = twin.analyze(nights, alarm=6.5)["melatonin_onset"]
+    lit = [dict(n, outside=True) for n in nights]
+    assert twin.analyze(lit, alarm=6.5)["melatonin_onset"] < before

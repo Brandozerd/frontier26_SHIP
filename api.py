@@ -21,6 +21,7 @@ class Night(BaseModel):
     date: str | None = Field(None, max_length=10)
     alarm: bool = False
     asleep: float | None = Field(None, ge=0, lt=24)
+    outside: bool = False
 
 
 class LogIn(BaseModel):

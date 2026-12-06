@@ -73,7 +73,8 @@
               <div class="field"><label for="ci-asleep">Fell asleep</label><input id="ci-asleep" class="input" type="time"></div>
               <div class="field"><label for="ci-wake">Woke up</label><input id="ci-wake" class="input" type="time" value="06:30" required></div>
             </div>
-            <p class="help">Fell asleep is a guess, and optional. It’s how Twin learns you.</p>
+            <label class="check"><input type="checkbox" id="ci-out"> Got outside within an hour of waking</label>
+            <p class="help">Fell asleep is a guess, and optional. It’s how Twin learns you. Outside light is the one thing Twin can’t see, so tell it.</p>
             <button class="btn" type="submit">Save the night</button>
           </form>
         </details>
@@ -142,7 +143,7 @@
         </div>
         <dl class="stats stats--2">
           <div class="stat">
-            <dt>Carry on as you are</dt>
+            <dt>Your body’s evening now</dt>
             <dd class="num" id="c-usual"></dd>
             <p class="stat__note" id="c-usual-note"></p>
           </div>
@@ -154,7 +155,7 @@
         </dl>
         <table class="table">
           <thead>
-            <tr><th scope="col">Night</th><th scope="col">Lights down</th><th scope="col">In bed</th><th scope="col">Wake</th><th scope="col">Outside light until</th></tr>
+            <tr><th scope="col">Night</th><th scope="col">In bed</th><th scope="col">Asleep by</th><th scope="col">Wake</th><th scope="col">Outside light until</th></tr>
           </thead>
           <tbody id="plan-rows"></tbody>
         </table>
@@ -177,6 +178,13 @@
         </div>
         <div class="cal" id="cal" aria-labelledby="cal-name"></div>
         <p class="cal__detail" id="cal-detail" aria-live="polite">Pick a night to see it.</p>
+        <div class="history__actions">
+          <button class="btn btn--line" type="button" id="cal-remove" hidden>Remove this night</button>
+          <button class="btn btn--line" type="button" id="backup">Save a backup</button>
+          <label class="btn btn--line file-btn" for="restore">Restore a backup</label>
+          <input class="visually-hidden" type="file" id="restore" accept="application/json,.json">
+        </div>
+        <p class="help" id="backup-help">Your nights live only in this browser. A backup moves them to another device.</p>
       </div>
       <div class="history__pattern">
         <h2>Your pattern</h2>

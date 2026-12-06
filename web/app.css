@@ -151,6 +151,13 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .checkin__form .btn { justify-self: start; }
 .log__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
+.check { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; color: var(--color-ink); font-size: var(--text-sm); cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--color-accent); cursor: pointer; }
+.check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.history__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.file-btn { cursor: pointer; }
+.history__actions:has(#restore:focus-visible) .file-btn { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
 /* Body time */
 .bodytime { display: grid; gap: var(--space-xs); }
 .bodytime__line { color: var(--color-ink); font: 300 var(--text-xl)/1.25 var(--font-display); max-width: 30ch; overflow-wrap: break-word; }

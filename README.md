@@ -34,10 +34,21 @@ sleep about two hours late, which would have told students to stay up later.
 **Stack:** Python, FastAPI, NumPy, the `circadian` package; plain HTML, CSS and JavaScript with an SVG dial.
 Hosted free on Vercel. Tests: `python -m pytest tests`.
 
-## Limits, honestly
+## Limits, honestly, and what Twin does about them
 
-- Light is estimated (bright days, dim evenings), not measured, so every time is a guide.
-- One week is not much. Confidence is shown as low under ten nights.
+- **Light is estimated, not measured.** Twin assumes bright days and dim evenings. *Fix:* the morning check-in asks
+  whether you got outside within an hour of waking, and that light goes into the model for that day.
+- **A textbook model is not your body.** *Fix:* when you say when you actually fell asleep, Twin compares that
+  with what it predicted from the nights before. After three such nights it shows how far off it was and shifts
+  tonight's times by your personal offset.
+- **A plan can ask for the impossible.** Bedtime = alarm minus the sleep you need is often earlier than your body
+  can fall asleep. *Fix:* the seven night reset tries each night before committing to it, and only moves bedtime
+  earlier when the model says you'd fall asleep within 20 minutes. If that never reaches your goal in a week, it
+  says so and stops short instead of pretending.
+- **Typed logs have no dates.** Twin dates them ending last night and says which dates it used; any night can be
+  removed from the calendar.
+- **Nights live in one browser.** Nothing leaves your device. *Fix:* save a backup file and restore it elsewhere.
+- **One week is not much.** Confidence is shown as low under ten nights.
 - Twin is a wellness tool, not medical advice.
 
 ## AI tools and APIs used

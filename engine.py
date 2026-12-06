@@ -35,9 +35,12 @@ def _thresholds(m, state):
     return base + 0.5 * m.Delta, base - 0.5 * m.Delta  # fall-asleep, wake-up
 
 
-def _step(m, state, t, asleep):
+MORNING_OUT_LUX = 5000.0  # outdoors, even overcast, in the first hour after waking
+
+
+def _step(m, state, t, asleep, bright=False):
     m.current_sleep_state = 1.0 if asleep else 0.0
-    lux = 0.0 if asleep else awake_lux(t % 24)
+    lux = 0.0 if asleep else MORNING_OUT_LUX if bright else awake_lux(t % 24)
     return CircadianModel.step_rk4(m, t, state, np.array(lux), DT)  # base RK4, no auto switching
 
 
@@ -51,20 +54,26 @@ def asleep_mask(nights, hours):
     return mask
 
 
-def simulate(nights, burn_in_days=14):
-    """Run the model through the sleep log. Returns (model, final state, end time in hours, trace)."""
+def simulate(nights, burn_in_days=14, outside=None):
+    """Run the model through the sleep log. Returns (model, final state, end time in hours, trace).
+    `outside`: per logged night, True if you got outside light in the hour after that morning's wake."""
     avg_bed = float(np.mean([(b - 24 if b >= 12 else b) for b, _ in nights])) % 24
     avg_wake = float(np.mean([w for _, w in nights]))
     log = [(avg_bed, avg_wake)] * burn_in_days + list(nights)
     hours = 24 * (len(log) + 1)
     mask = asleep_mask(log, hours)
+    bright = np.zeros_like(mask)
+    for d, out in enumerate(outside or []):
+        if out:
+            w = (burn_in_days + d + 1) * 24 + nights[d][1]
+            bright[int(w / DT):int((w + 1) / DT)] = True
     m = new_model()
     state = m._default_initial_condition.copy()
     trace = []
     t_end = 24 * len(log) + log[-1][1]  # stop at the last real wake-up
     for i in range(int(t_end / DT)):
         t = i * DT
-        state = _step(m, state, t, mask[i])
+        state = _step(m, state, t, mask[i], bright[i])
         trace.append((t, state.copy(), bool(mask[i])))
     return m, state, t_end, trace[burn_in_days * int(24 / DT):]
 
@@ -120,6 +129,18 @@ def run_days(m, state, t_end, days, light):
         trace.append((t, state.copy(), asleep))
         t += DT
     return state, t, trace
+
+
+def run_span(m, state, t0, t1, light, asleep, trace=None):
+    """Step from t0 to t1, awake under `light(t)` lux or asleep in the dark. Returns (state, t)."""
+    t = t0
+    while t < t1:
+        m.current_sleep_state = 1.0 if asleep else 0.0
+        state = CircadianModel.step_rk4(m, t, state, np.array(0.0 if asleep else light(t)), DT)
+        if trace is not None:
+            trace.append((t, state.copy(), asleep))
+        t += DT
+    return state, t
 
 
 def fmt(h):

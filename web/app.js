@@ -124,19 +124,27 @@ const unit = (h) => h == null ? "–" : clock(h).replace(/\s(am|pm)/, '<span cla
 
 function renderPlan(r) {
   const p = r.plan, n = p.nights;
-  $("reset-lead").textContent = `Wake at ${clock(r.alarm)} on school days, step outside in the first hour, dim the lights two hours before bed, and walk your bedtime from ${clock(n[0].bed)} to ${clock(p.target_bed)}.`;
-  $("c-usual").innerHTML = unit(p.usual.asleep);
-  $("c-plan").innerHTML = unit(p.plan.asleep);
-  const note = (o) => `Asleep, if in bed at ${clock(p.target_bed)} after a week like this.` +
-    (o.melatonin_onset == null ? "" : ` Melatonin starts ${clock(o.melatonin_onset)}.`);
-  $("c-usual-note").textContent = note(p.usual);
-  $("c-plan-note").textContent = note(p.plan);
+  $("reset-lead").textContent = `Wake at ${clock(r.alarm)} on school days, get outside in the first hour, dim the lights two hours before bed, and move bedtime from ${clock(n[0].bed)} to ${clock(p.final_bed)}. ` +
+    (p.reaches_target ? "Every bedtime is one the model says you’d fall asleep within 20 minutes of."
+      : `Your ${r.need_h} hours needs bed by ${clock(p.target_bed)}, but the model says your body can’t fall asleep that early yet, so the week stops at ${clock(p.final_bed)}. Keep stepping after it.`);
+  $("c-usual").innerHTML = unit(p.usual.melatonin_onset);
+  $("c-plan").innerHTML = unit(p.plan.melatonin_onset);
+  $("c-usual-note").textContent = `About ${p.usual.slept_h} hours in bed on school nights, from your log.`;
+  $("c-plan-note").textContent = `${hoursEarlier(p.usual.melatonin_onset, p.plan.melatonin_onset)} About ${p.plan.slept_h} hours asleep on school nights, as modelled.`;
   $("plan-rows").replaceChildren(...n.map((x, k) => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${x.day ? DAY_NAMES[x.day] : `Night ${k + 1}`}</td><td>${clock(x.dim)}</td><td>${clock(x.bed)}</td>` +
+    tr.innerHTML = `<td>${x.day ? DAY_NAMES[x.day] : `Night ${k + 1}`}</td><td>${clock(x.bed)}</td><td>${clock(x.asleep)}</td>` +
       `<td>${clock(x.wake)}</td><td>${clock(x.light_until)}</td>`;
     return tr;
   }));
+}
+
+function hoursEarlier(a, b) {
+  if (a == null || b == null) return "";
+  const d = ((a - b + 12) % 24 + 24) % 24 - 12;
+  if (Math.abs(d) < 0.25) return "About the same as now.";
+  const h = Math.abs(d).toFixed(1).replace(/\.0$/, "");
+  return `${h} hour${h === "1" ? "" : "s"} ${d > 0 ? "earlier" : "later"}.`;
 }
 
 function nextDate(day) {
@@ -345,8 +353,11 @@ async function build() {
       return setError(d.why ? `${d.why}: “${d.line}”.` : "Twin could not read that log. Check one night a line.");
     }
     if (data.nights.length < 3) return setError("Add at least three nights, one a line.");
-    for (const n of assignDates(data.nights)) history[n.date] = { ...history[n.date], ...n };
+    const dated = assignDates(data.nights);
+    for (const n of dated) history[n.date] = { ...history[n.date], bed: n.bed, wake: n.wake, alarm: n.alarm };
     saveHistory();
+    const label = (s) => { const d = fromIso(s); return `${DAY_NAMES[DOW[d.getDay()]]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
+    help.textContent = `Saved as the nights of ${label(dated[0].date)} to ${label(dated[dated.length - 1].date)}. Wrong dates? Remove them in the calendar below.`;
     saveLog();
     await analyzeHistory();
   } catch {
@@ -363,9 +374,12 @@ $("checkin").addEventListener("submit", async (e) => {
   const night = { bed, wake, alarm: $("ci-alarm").value === "1" };
   const asleep = toHours($("ci-asleep").value);
   if (asleep != null) night.asleep = asleep;
+  if ($("ci-out").checked) night.outside = true;
   history[date] = night;
   saveHistory();
   $("checkin-box").open = false;
+  $("ci-out").checked = false;
+  $("ci-asleep").value = "";
   try {
     if (!(await analyzeHistory())) {
       caption.textContent = `Saved. ${3 - historyDates().length} more night${historyDates().length === 2 ? "" : "s"} to draw your clock.`;
@@ -427,6 +441,7 @@ function nightDetail(date) {
   const c = lastResult?.checks?.find((x) => x.date === date);
   if (c) t += ` Twin guessed asleep by ${clock(c.predicted)}. You said ${clock(c.actual)}.`;
   else if (n.asleep != null) t += ` You fell asleep around ${clock(n.asleep)}.`;
+  if (n.outside) t += " Outside light in the morning.";
   return t;
 }
 
@@ -460,7 +475,47 @@ $("cal").addEventListener("click", (e) => {
   if (!b) return;
   $("cal").querySelectorAll("[aria-pressed]").forEach((x) => x.removeAttribute("aria-pressed"));
   b.setAttribute("aria-pressed", "true");
-  $("cal-detail").textContent = nightDetail(b.dataset.date);
+  picked = b.dataset.date;
+  $("cal-detail").textContent = nightDetail(picked);
+  $("cal-remove").hidden = false;
+});
+let picked = null;
+$("cal-remove").addEventListener("click", async () => {
+  if (!picked || !history[picked]) return;
+  const d = fromIso(picked);
+  delete history[picked];
+  saveHistory();
+  $("cal-remove").hidden = true;
+  $("cal-detail").textContent = `Removed ${DAY_NAMES[DOW[d.getDay()]]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}.`;
+  picked = null;
+  try { if (!(await analyzeHistory())) { renderHistory(lastResult || {}); drawEmpty(); results.hidden = true; } }
+  catch { caption.textContent = "Removed. Twin could not reach the model just now."; }
+});
+
+$("backup").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ twin: 1, nights: history }, null, 1)], { type: "application/json" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `twin-backup-${iso(new Date())}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("restore").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const got = JSON.parse(await file.text()).nights, ok = {};
+    for (const [d, n] of Object.entries(got || {})) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(n?.bed) && Number.isFinite(n?.wake)) {
+        ok[d] = { bed: n.bed, wake: n.wake, alarm: !!n.alarm, ...(Number.isFinite(n.asleep) && { asleep: n.asleep }), ...(n.outside && { outside: true }) };
+      }
+    }
+    const k = Object.keys(ok).length;
+    if (!k) throw new Error("empty");
+    Object.assign(history, ok);
+    saveHistory();
+    $("backup-help").textContent = `Restored ${k} night${k === 1 ? "" : "s"}.`;
+    await analyzeHistory();
+  } catch { $("backup-help").textContent = "That file isn’t a Twin backup."; }
 });
 for (const [id, step] of [["cal-prev", -1], ["cal-next", 1]]) {
   $(id).addEventListener("click", () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + step, 1); renderCal(); });
