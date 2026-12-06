@@ -31,6 +31,19 @@ def _json(text):
     return json.loads(m.group(0)) if m else None
 
 
+def _reshape(raw, schema):
+    """Free models sometimes rename the one list field or send text instead of a list. Find the list."""
+    if not isinstance(raw, dict):
+        return None
+    field = next(iter(schema.model_fields))
+    for v in raw.values():
+        if isinstance(v, list):
+            return {field: v}
+        if isinstance(v, str) and field == "paragraphs":
+            return {field: [p for p in re.split(r"\n\s*\n", v) if p.strip()]}
+    return None
+
+
 def _parse(system, user, schema, max_tokens):
     global last_error
     if not enabled():
@@ -52,7 +65,13 @@ def _parse(system, user, schema, max_tokens):
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
             data = json.load(r)
-        return schema.model_validate(_json(data["choices"][0]["message"]["content"]))
+        raw = _json(data["choices"][0]["message"]["content"])
+        try:
+            return schema.model_validate(raw)
+        except ValidationError:
+            last_error = f"shape: {sorted(raw) if isinstance(raw, dict) else type(raw).__name__}"  # keys only, never content
+            fixed = _reshape(raw, schema)
+            return schema.model_validate(fixed) if fixed is not None else None
     except urllib.error.HTTPError as e:
         last_error = f"HTTP {e.code}"
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError, ValidationError) as e:

@@ -38,6 +38,7 @@ def _clean(s):
     s = re.sub(r"\b([ap])\.\s?m\.?", r"\1m", s)                       # "p.m." -> "pm"
     s = re.sub(r"\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|mins?|minutes?)\b", " ", s)  # durations are not times
     s = re.sub(r"\bhalf past (\d{1,2})\b", r"\1:30", s)
+    s = re.sub(r"\bhalf (\d{1,2})\b", r"\1:30", s)                     # "half 12" -> 12:30, as said in the UK
     s = re.sub(r"\bquarter past (\d{1,2})\b", r"\1:15", s)
     s = re.sub(r"\bquarter to (\d{1,2})\b", lambda m: f"{(int(m.group(1)) - 1) % 12 or 12}:45", s)
     s = re.sub(r"\bmidnight\b", "12am", s)

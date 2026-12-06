@@ -133,6 +133,7 @@ def test_exam_plan_beats_carrying_on():
 
 # Wording students actually type, checked line by line (bed, wake)
 PHRASINGS = [
+    ("passed out maybe half 12, up at 6:40 for school", 0.5, 6 + 40 / 60),
     ("went to bed around 1 after the game, alarm 6:30", 1, 6.5),
     ("monday: slept 11:30pm - 7am", 23.5, 7),
     ("wednesday fell asleep at like 2 woke up at 10", 2, 10),

@@ -47,3 +47,10 @@ def test_bad_or_failed_replies_fall_back(key, monkeypatch):
 def test_coach_paragraphs(key, monkeypatch):
     monkeypatch.setattr(coach.urllib.request, "urlopen", lambda req, timeout: reply('{"paragraphs": ["One.", " ", "Two."]}'))
     assert coach.coach({"a": 1}) == ["One.", "Two."]
+
+
+def test_coach_accepts_renamed_or_text_shapes(key, monkeypatch):
+    monkeypatch.setattr(coach.urllib.request, "urlopen", lambda req, timeout: reply('{"coach": ["One.", "Two."]}'))
+    assert coach.coach({"a": 1}) == ["One.", "Two."]
+    monkeypatch.setattr(coach.urllib.request, "urlopen", lambda req, timeout: reply('{"text": "One.\\n\\nTwo."}'))
+    assert coach.coach({"a": 1}) == ["One.", "Two."]
