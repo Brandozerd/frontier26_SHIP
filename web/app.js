@@ -234,13 +234,17 @@ function renderResults(r) {
       `<td>${clock(t.asleep)}</td><td>${hours(t.slept_h)}</td>`;
     return tr;
   }));
+  renderAnswer(r);
   renderBodyTime(r);
+  $("exam-out").hidden = true;
   $("coach").innerHTML = coachText(r);
   setConfidence(r, false);
   if (r.plan) renderPlan(r);
   [...results.children].forEach((c, i) => c.style.setProperty("--i", i));
   results.hidden = false;
   results.dataset.reveal = "";
+  renderTomorrow(r.tomorrow);  // charts measure their width, so draw them once visible
+  if (r.plan) renderTimeline(r.plan);
 }
 
 function setConfidence(r, ai) {
@@ -299,7 +303,9 @@ function assignDates(nights) {
 function alarmHours() { const [hh, mm] = $("alarm").value.split(":").map(Number); return hh + (mm || 0) / 60; }
 const toHours = (v) => { if (!v) return null; const [h, m] = v.split(":").map(Number); return h + m / 60; };
 
+let lastBody = null;
 async function post(url, body) {
+  if (url === "/api/twin") lastBody = body;
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return [res, await res.json()];
 }
@@ -313,6 +319,7 @@ function busy(on) {
 function show(data, demo) {
   drawFull(data);
   renderResults(data);
+  renderCompare(data);
   if (!demo) renderHistory(data);
   if (data.ai) askClaude(data);
 }
@@ -407,16 +414,20 @@ const CITIES = [[-10, "Honolulu"], [-9, "Anchorage"], [-8, "Los Angeles"], [-7, 
   [5, "Karachi"], [6, "Dhaka"], [7, "Bangkok"], [8, "Singapore"], [9, "Tokyo"], [10, "Sydney"], [12, "Auckland"]];
 function renderBodyTime(r) {
   const box = $("bodytime-box"), off = r.body_offset_h;
-  if (off == null) { box.hidden = true; return; }
+  if (off == null) { box.hidden = true; bodyOffset = null; return; }
   box.hidden = false;
+  bodyOffset = off;
+  tickClocks();
   const d = new Date(), here = d.getHours() + d.getMinutes() / 60;
   if (Math.abs(off) < 0.5) {
     $("bodytime").textContent = "Your body runs on local time.";
+    bodyCity = null;
   } else {
     const want = -d.getTimezoneOffset() / 60 - off;
     const city = CITIES.reduce((a, b) => Math.abs(b[0] - want) < Math.abs(a[0] - want) ? b : a)[1];
     const n = Math.abs(off), hrs = `${n % 1 ? n.toFixed(1) : n} hour${n === 1 ? "" : "s"}`;
     $("bodytime").textContent = `Your body runs ${hrs} ${off > 0 ? "behind" : "ahead of"} your watch. It lives in ${city}.`;
+    bodyCity = city;
   }
   $("bodytime-sub").textContent = (Math.abs(off) < 0.5 ? "" : `It’s ${clock(here)} here. Your body thinks it’s ${clock(here - off)}. `) +
     "Compared with a regular 11 pm to 7 am sleeper, as modelled.";
@@ -559,6 +570,226 @@ function renderKnows(r) {
   }
 }
 
+/* The answer, first */
+const ampm = (h) => clock(h).replace(/\s(am|pm)/, '<span class="u">$1</span>');
+function renderAnswer(r) {
+  const b = r.best;
+  $("answer-title").innerHTML = b ? `Bed at <span class="num">${ampm(b.bed)}</span>` : "No bedtime gets you real sleep tonight";
+  $("answer-sub").textContent = !b ? "Your alarm is too close to when your body is ready to sleep. Look at the reset below."
+    : b.latency_min > 20 ? `You’ll likely lie awake ${awake(b.latency_min)} at any earlier time. Asleep by ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`
+    : `Asleep by ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`;
+}
+
+/* Two clocks: your watch and your body */
+function drawClock(id, h, body) {
+  const s = $(id), c = 60;
+  s.replaceChildren();
+  s.append(el("circle", { class: "clock__face", cx: c, cy: c, r: 54 }));
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * 2 * Math.PI, r1 = k % 3 ? 49 : 45;
+    s.append(el("line", { class: "clock__tick", x1: c + 52 * Math.sin(a), y1: c - 52 * Math.cos(a), x2: c + r1 * Math.sin(a), y2: c - r1 * Math.cos(a) }));
+  }
+  const hand = (frac, len, cls) => { const a = frac * 2 * Math.PI; s.append(el("line", { class: cls, x1: c, y1: c, x2: c + len * Math.sin(a), y2: c - len * Math.cos(a) })); };
+  const hh = ((h % 24) + 24) % 24;
+  hand((hh % 12) / 12, 30, `clock__hand clock__hand--h${body ? " clock__hand--body" : ""}`);
+  hand((hh % 1), 44, `clock__hand clock__hand--m${body ? " clock__hand--body" : ""}`);
+  s.append(el("circle", { class: "clock__pin", cx: c, cy: c, r: 3 }));
+}
+let bodyOffset = null, bodyCity = null;
+function tickClocks() {
+  if (bodyOffset == null) return;
+  const d = new Date(), here = d.getHours() + d.getMinutes() / 60;
+  drawClock("clock-watch", here, false);
+  drawClock("clock-body", here - bodyOffset, true);
+  $("watch-time").textContent = clock(here);
+  $("body-time").textContent = clock(here - bodyOffset);
+}
+setInterval(tickClocks, 60000);
+
+/* Tomorrow's alertness */
+function renderTomorrow(t) {
+  const box = $("tomorrow-title").closest("section");
+  box.hidden = !t;
+  if (!t) return;
+  const words = (n) => n >= 85 ? "sharp" : n >= 60 ? "fairly alert" : n >= 35 ? "foggy" : "barely awake";
+  $("tomorrow-lead").textContent = `At ${clock(t.curve[0].h)} you’re ${words(t.waking_score)}` +
+    (t.clear_by != null && t.waking_score < 50 ? ` and clear by about ${clock(t.clear_by)}.` : ".") +
+    ` Sharpest ${clock(t.peak.from)} to ${clock(t.peak.to)}.` +
+    (t.dip && t.dip.score < t.peak.score - 5 ? ` A dip around ${clock(t.dip.h)}: a good time for easy work, not a test.` : "");
+  const s = $("alert-svg"), W = Math.round(Math.min(1200, Math.max(320, s.clientWidth || 720))), H = 220, L = 32, T = 12, B = 28;
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  s.querySelectorAll(":scope > :not(title)").forEach((n) => n.remove());
+  const n = t.curve.length - 1, x = (i) => L + (i / n) * (W - L - 8), y = (v) => T + (1 - v / 100) * (H - T - B);
+  for (const v of [0, 50, 100]) {
+    s.append(el("line", { class: "acto__grid", x1: L, y1: y(v), x2: W - 8, y2: y(v) }));
+    s.append(el("text", { class: "acto__label", x: 0, y: y(v) + 5 }, String(v)));
+  }
+  const pi = t.curve.findIndex((p) => p.h === t.peak.from);
+  if (pi >= 0) {
+    s.append(el("rect", { class: "alert__peak", x: x(pi), y: T, width: x(pi + 4) - x(pi), height: H - T - B }));
+    s.append(el("text", { class: "acto__label alert__tag", x: x(pi + 2), y: T + 16, "text-anchor": "middle" }, "Sharpest"));
+  }
+  const line = t.curve.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.score).toFixed(1)}`).join(" ");
+  s.append(el("path", { class: "alert__area", d: `${line} L${x(n)} ${y(0)} L${x(0)} ${y(0)} Z` }));
+  s.append(el("path", { class: "alert__line", d: line, pathLength: 1 }));
+  t.curve.forEach((p, i) => { if (i % 6 === 0) s.append(el("text", { class: "acto__label", x: x(i), y: H - 6, "text-anchor": i ? "middle" : "start" }, clock(p.h).replace(":00", ""))); });
+  if (t.dip && t.dip.score < t.peak.score - 5) {
+    const di = t.curve.findIndex((p) => p.h === t.dip.h);
+    s.append(el("circle", { class: "alert__dip", cx: x(di), cy: y(t.dip.score), r: 4 }));
+    s.append(el("text", { class: "acto__label", x: x(di), y: y(t.dip.score) + 22, "text-anchor": "middle" }, "Dip"));
+  }
+}
+
+/* The reset as a timeline: light, dim evening, sleep */
+function renderTimeline(p) {
+  const s = $("timeline"), W = Math.round(Math.min(720, Math.max(320, s.clientWidth || 720))), L = 48, row = 26, top = 8, span = 20;
+  const H = top + p.nights.length * row + 28;
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  s.querySelectorAll(":scope > :not(title)").forEach((n) => n.remove());
+  const x = (h) => L + ((h - 18) / span) * (W - L - 8), late = (h) => (h < 18 ? h + 24 : h);
+  const ticks = W < 480 ? [[24, "midnight"], [30, "6 am"], [36, "noon"]] : [[21, "9 pm"], [24, "midnight"], [27, "3 am"], [30, "6 am"], [33, "9 am"], [36, "noon"]];
+  for (const [h, t] of ticks) {
+    s.append(el("line", { class: "acto__grid", x1: x(h), y1: top, x2: x(h), y2: H - 24 }));
+    s.append(el("text", { class: "acto__label", x: x(h), y: H - 6, "text-anchor": "middle" }, t));
+  }
+  p.nights.forEach((nt, i) => {
+    const yy = top + i * row + row / 2, bed = late(nt.bed), asleep = Math.max(bed, late(nt.asleep)), wake = nt.wake + 24;
+    s.append(el("text", { class: "acto__label", x: 0, y: yy + 5 }, nt.day ? DAY_NAMES[nt.day] : `Night ${i + 1}`));
+    s.append(el("line", { class: "tl__dim", x1: x(Math.max(18, bed - 2)), y1: yy, x2: x(bed), y2: yy }));
+    s.append(el("line", { class: "acto__bar", x1: x(asleep), y1: yy, x2: x(wake), y2: yy, style: `--i:${i}` }));
+    s.append(el("line", { class: "tl__light", x1: x(wake), y1: yy, x2: x(Math.min(38, wake + 1)), y2: yy }));
+  });
+}
+
+/* Exam mode */
+const FULL_DAYS = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const sharp = (n) => n >= 85 ? "Sharp." : n >= 60 ? "Fairly alert." : n >= 35 ? "Foggy." : n > 0 ? "Barely awake." : "Your body would still be asleep.";
+$("exam-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!lastBody) return;
+  const at = toHours($("exam-at").value), go = $("exam-go");
+  if (at == null) return;
+  go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Planning…";
+  try {
+    const [res, data] = await post("/api/twin", { ...lastBody, exam_day: $("exam-day").value, exam_at: at });
+    const x = res.ok && data.exam;
+    const out = $("exam-out");
+    out.hidden = false;
+    if (!x) { $("exam-nights").replaceChildren(Object.assign(document.createElement("li"), { textContent: "Twin needs weekdays in your log to count the nights to your exam." })); return; }
+    const when = `${FULL_DAYS[x.day]} at ${clock(x.at)}`;
+    $("exam-usual").innerHTML = `${x.usual_score}<span class="u">/100</span>`;
+    $("exam-plan").innerHTML = `${x.plan_score}<span class="u">/100</span>`;
+    $("exam-usual-note").textContent = `How alert your body is ${when} if you keep your usual bedtimes. ${sharp(x.usual_score)}`;
+    $("exam-plan-note").textContent = `Same hour, after the nights below. ${sharp(x.plan_score)}`;
+    $("exam-nights").replaceChildren(...x.nights.map((n, k) => {
+      const li = document.createElement("li");
+      const last = k === x.nights.length - 1;
+      li.innerHTML = `<strong>${n.day ? FULL_DAYS[n.day] : `Night ${k + 1}`}</strong> In bed ${clock(n.bed)}, up ${clock(n.wake)}${last ? ", 90 minutes before the exam" : ""}. Outside light in the first hour.`;
+      return li;
+    }));
+  } catch { $("exam-out").hidden = true; }
+  finally { go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Plan for it"; }
+});
+
+/* Share card: drawn on a canvas from the page's own tokens */
+function cardBlob(r) {
+  const css = getComputedStyle(document.documentElement), tok = (n) => css.getPropertyValue(n).trim();
+  const W = 1080, H = 1350, cv = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = cv.getContext("2d");
+  const display = tok("--font-display"), body = tok("--font-body");
+  g.fillStyle = tok("--color-paper"); g.fillRect(0, 0, W, H);
+  g.fillStyle = tok("--color-ink"); g.font = `400 48px ${display}`; g.fillText("Twin", 80, 120);
+  const cx = W / 2, cy = 470, ang = (h) => (h / 24) * 2 * Math.PI - Math.PI / 2;
+  g.strokeStyle = tok("--color-rule-2"); g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 300, 0, 2 * Math.PI); g.stroke();
+  g.lineCap = "round"; g.lineWidth = 12;
+  const n = r.nights.length;
+  r.nights.forEach((nt, i) => {
+    const rad = 150 + (n > 1 ? (i * 110) / (n - 1) : 0), free = nt.day === "fri" || nt.day === "sat";
+    g.strokeStyle = tok(free ? "--point-lo" : "--point-mid");
+    g.beginPath(); g.arc(cx, cy, rad, ang(nt.bed), ang(nt.bed + (((nt.wake - nt.bed) % 24) + 24) % 24)); g.stroke();
+  });
+  if (r.best) {
+    g.strokeStyle = tok("--color-accent"); g.lineWidth = 14;
+    g.beginPath(); g.arc(cx, cy, 282, ang(r.best.asleep), ang(r.best.asleep + (((r.alarm - r.best.asleep) % 24) + 24) % 24)); g.stroke();
+  }
+  g.textAlign = "center";
+  g.fillStyle = tok("--color-ink"); g.font = `300 68px ${display}`;
+  g.fillText(bodyCity ? `My body lives in ${bodyCity}.` : "My body runs on local time.", cx, 900);
+  g.fillStyle = tok("--color-ink-2"); g.font = `300 40px ${body}`;
+  const off = r.body_offset_h;
+  if (off != null && Math.abs(off) >= 0.5) g.fillText(`It runs ${Math.abs(off)} hour${Math.abs(off) === 1 ? "" : "s"} ${off > 0 ? "behind" : "ahead of"} my watch.`, cx, 970);
+  if (r.best) {
+    g.fillStyle = tok("--color-accent"); g.font = `200 120px ${display}`;
+    g.fillText(clock(r.best.bed), cx, 1140);
+    g.fillStyle = tok("--color-muted"); g.font = `300 36px ${body}`;
+    g.fillText("my bedtime tonight", cx, 1195);
+  }
+  g.fillStyle = tok("--color-muted"); g.font = `300 32px ${body}`;
+  g.fillText(location.host || "Twin", cx, H - 60);
+  return new Promise((res) => cv.toBlob(res, "image/png"));
+}
+$("share-card").addEventListener("click", async () => {
+  if (!current) return;
+  const blob = await cardBlob(current), file = new File([blob], "twin-card.png", { type: "image/png" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "My Twin" }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "twin-card.png" });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $("share-help").textContent = "Card saved as an image.";
+});
+
+/* Compare with a friend: the week travels inside the link, nothing is uploaded */
+const DAY_I = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+function encodeWeek(nights) {
+  const packed = nights.slice(-7).map((n) => [n.day ? DAY_I.indexOf(n.day) : -1, Math.round(n.bed * 4), Math.round(n.wake * 4)]);
+  return btoa(JSON.stringify(packed)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeWeek(code) {
+  try {
+    const arr = JSON.parse(atob(code.replace(/-/g, "+").replace(/_/g, "/")));
+    const nights = arr.filter((x) => Array.isArray(x) && x.length === 3).slice(-7).map(([d, b, w]) => ({
+      day: DAY_I[d] ?? null, bed: ((b / 4) % 24 + 24) % 24, wake: ((w / 4) % 24 + 24) % 24, alarm: false,
+    }));
+    return nights.length >= 3 && nights.every((n) => Number.isFinite(n.bed) && Number.isFinite(n.wake)) ? nights : null;
+  } catch { return null; }
+}
+$("friend-link").addEventListener("click", async () => {
+  if (!current) return;
+  const url = `${location.origin}${location.pathname}#f=${encodeWeek(current.nights)}`;
+  try { await navigator.clipboard.writeText(url); $("share-help").textContent = "Link copied. Send it to a friend: their clock opens next to yours."; }
+  catch { $("share-help").textContent = `Copy this link: ${url}`; }
+});
+
+const friendWeek = decodeWeek((location.hash.match(/f=([\w-]+)/) || [])[1] || "");
+let friend = null;
+async function loadFriend() {
+  if (!friendWeek || friend) return friend;
+  const res = await fetch("/api/twin", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nights: friendWeek, alarm: alarmHours(), need: Number($("need").value) }) });
+  friend = res.ok ? await res.json() : null;
+  return friend;
+}
+function overlayFriend(f) {
+  if (!f) return;
+  const avg = (k) => { const v = f.nights.map((n) => engineEvening(n[k], k === "wake")); return (v.reduce((a, b) => a + b, 0) / v.length) % 24; };
+  const p = el("path", { class: "friend-arc", d: arc(avg("bed"), avg("wake"), 198) });
+  p.append(el("title", {}, `Your friend’s usual sleep: ${clock(avg("bed"))} to ${clock(avg("wake"))}`));
+  svg.append(p);
+}
+const engineEvening = (h, wake) => wake ? h + 24 : (h < 12 ? h + 24 : h);
+async function renderCompare(r) {
+  const f = await loadFriend().catch(() => null), box = $("compare");
+  if (!f || !r) { box.hidden = true; return; }
+  overlayFriend(f);
+  caption.textContent += " Dashed: your friend’s usual sleep.";
+  const d = ((f.melatonin_onset - r.melatonin_onset + 12) % 24 + 24) % 24 - 12;
+  const gap = Math.abs(d) < 0.25 ? "Your body clocks are in step." : `Their body runs ${Math.abs(d).toFixed(1).replace(/\.0$/, "")} hours ${d > 0 ? "behind" : "ahead of"} yours.`;
+  $("compare-text").textContent = `${gap} Your body’s evening starts at ${clock(r.melatonin_onset)}, theirs at ${clock(f.melatonin_onset)}. ` +
+    (r.best && f.best ? `Best bedtime tonight: you ${clock(r.best.bed)}, them ${clock(f.best.bed)}.` : "");
+  box.hidden = false;
+}
+
 /* Landing: your saved twin, or a sample week ghosted on the dial */
 async function start() {
   loadLog();
@@ -568,12 +799,13 @@ async function start() {
   try {
     if (await analyzeHistory()) return;
     renderHistory({});
-    const [res, data] = await post("/api/twin", { text: await getSample(), alarm: alarmHours(), need: Number($("need").value) });
-    if (!res.ok) return drawEmpty();
+    const f = await loadFriend().catch(() => null);
+    const data = f || (await post("/api/twin", { text: await getSample(), alarm: alarmHours(), need: Number($("need").value) }).then(([res, d]) => res.ok ? d : null));
+    if (!data) return drawEmpty();
     drawFull(data);
     scrubWrap.hidden = true;
     dial.dataset.state = "demo";
-    caption.textContent = "A sample week. Log yours to draw your own.";
+    caption.textContent = f ? "A friend’s week. Log yours to see how your body clocks compare." : "A sample week. Log yours to draw your own.";
   } catch { drawEmpty(); }
 }
 

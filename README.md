@@ -9,6 +9,14 @@ model of the human body clock and tells you:
 - **Your sleep debt** over the last week, against the sleep you say you need.
 - **Weekend jet lag**: how far your weekend sleep drifts from school nights.
 - **When your body's evening starts** (melatonin onset) and its low point, drawn on a 24 hour dial.
+- **Where your body lives**: your watch and your body's clock side by side ("It lives in Denver").
+- **Tomorrow, hour by hour**: how alert you'll be, when you're sharpest and when the afternoon dip hits.
+- **Exam mode**: name the day and hour; Twin plans the nights before so you're sharp then, scored against
+  carrying on as you are.
+- **A seven night reset**, a sleep calendar, your pattern over two weeks, and a morning check-in that teaches
+  Twin how long *you* take to fall asleep.
+- **Share**: a card of where your body lives and tonight's bedtime, or a link that lays a friend's week over yours.
+  The week travels inside the link; nothing is uploaded.
 
 ## The problem
 
@@ -38,9 +46,9 @@ Hosted free on Vercel. Tests: `python -m pytest tests`.
 
 - **Light is estimated, not measured.** Twin assumes bright days and dim evenings. *Fix:* the morning check-in asks
   whether you got outside within an hour of waking, and that light goes into the model for that day.
-- **A textbook model is not your body.** *Fix:* when you say when you actually fell asleep, Twin compares that
-  with what it predicted from the nights before. After three such nights it shows how far off it was and shifts
-  tonight's times by your personal offset.
+- **A textbook model is not your body.** *Fix:* when you say when you actually fell asleep, Twin learns how long
+  you usually take and starts from that, adding only the model's extra delay for going to bed earlier than usual.
+  It also shows how far its guesses were off.
 - **A plan can ask for the impossible.** Bedtime = alarm minus the sleep you need is often earlier than your body
   can fall asleep. *Fix:* the seven night reset tries each night before committing to it, and only moves bedtime
   earlier when the model says you'd fall asleep within 20 minutes. If that never reaches your goal in a week, it
@@ -80,6 +88,11 @@ until you've checked in 3 times). Going to bed earlier than usual did not length
 data, which is Twin's central prediction, and Twin still loses to "your own average" there. But a Fitbit starts its
 sleep record when you go still, not when you get into bed, so it cannot see the lying-awake time Twin predicts.
 Settling that needs a diary of lights-out times, which is what Twin's check-in collects.
+
+**Alertness.** The model falls asleep when sleep pressure crosses a threshold set by the body clock. Twin's
+alertness score is how far below that threshold you are, scaled so a well-rested regular sleeper at their best is
+100 and the edge of sleep is 0. It is the model's own quantity, not a separate guess, and it has not been checked
+against measured alertness or test scores.
 
 ## AI tools and APIs used
 

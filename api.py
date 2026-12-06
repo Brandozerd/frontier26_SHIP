@@ -5,6 +5,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 import coach
@@ -29,6 +31,8 @@ class LogIn(BaseModel):
     nights: list[Night] | None = Field(None, max_length=60)
     alarm: float = Field(6.5, ge=0, lt=24)
     need: float = Field(8.5, ge=5, le=11)
+    exam_day: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] | None = None
+    exam_at: float | None = Field(None, ge=5, le=20)
 
 
 @app.post("/api/twin")
@@ -36,14 +40,14 @@ def build_twin(body: LogIn):
     if body.nights is not None:
         if len(body.nights) < 3:
             raise HTTPException(422, {"why": "Log at least three nights", "line": ""})
-        return dict(twin.analyze([n.model_dump() for n in body.nights], alarm=body.alarm, need=body.need), ai=coach.enabled())
+        return dict(twin.analyze([n.model_dump() for n in body.nights], alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at), ai=coach.enabled())
     try:
         nights = twin.parse_log(body.text)
     except twin.ParseError as e:
         nights = coach.parse_log(body.text)  # Claude reads messy logs; None without a key
         if not nights:
             raise HTTPException(422, {"why": e.why, "line": e.line})
-    return dict(twin.analyze(nights, alarm=body.alarm, need=body.need), ai=coach.enabled())
+    return dict(twin.analyze(nights, alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at), ai=coach.enabled())
 
 
 @app.post("/api/parse")

@@ -8,6 +8,7 @@
 :root {
   --dial-max: 40rem;
   --log-max: 30rem;
+  --text-answer: clamp(3rem, 8vw, 6rem);
   --night: var(--point-mid);
   --night-faint: var(--point-lo);
 }
@@ -68,6 +69,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .dial .night { fill: none; stroke: var(--night); stroke-width: 6; stroke-linecap: round; opacity: 0.85; }
 .dial .night--free { stroke: var(--night-faint); }
 .dial .tonight-arc { fill: none; stroke: var(--color-accent); stroke-width: 6; stroke-linecap: round; }
+.dial .friend-arc { fill: none; stroke: var(--color-ink); stroke-width: 3; stroke-dasharray: 6 8; stroke-linecap: round; opacity: 0.8; }
 .dial .marker { stroke: var(--color-ink-2); stroke-width: 1; }
 .dial .marker-dot { fill: var(--color-ink); }
 .dial .marker-label { fill: var(--color-ink-2); font: 400 var(--text-sm) var(--font-body); }
@@ -194,11 +196,76 @@ button.cal__day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-a
 .acto__asleep { stroke: var(--color-accent); stroke-width: 2; stroke-linecap: round; }
 .knows { font-size: var(--text-sm); color: var(--color-ink-2); max-width: 60ch; }
 
+/* The answer */
+.answer { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: center; padding-block: var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); }
+.answer__main { display: grid; gap: var(--space-md); }
+.answer__bed { color: var(--color-ink); font: 200 var(--text-answer)/1 var(--font-display); letter-spacing: var(--tracking-display); overflow-wrap: break-word; min-width: 0; }
+.answer__bed .num { color: var(--color-accent); font-weight: 200; }
+.answer__bed .u { font-size: 0.4em; color: var(--color-muted); margin-left: 0.1em; }
+.answer__sub { font-size: var(--text-lg); color: var(--color-ink-2); max-width: 40ch; }
+.clocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md) var(--space-lg); }
+.clock { margin: 0; display: grid; gap: var(--space-xs); justify-items: center; text-align: center; }
+.clock svg { width: 100%; max-width: 9rem; height: auto; }
+.clock figcaption { display: grid; font-size: var(--text-sm); color: var(--color-muted); }
+.clock figcaption strong { color: var(--color-ink); font: 300 var(--text-lg)/1.3 var(--font-display); }
+.clock--body figcaption strong { color: var(--color-accent); }
+.clock__face { fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1; }
+.clock__tick { stroke: var(--color-muted); stroke-width: 1.5; stroke-linecap: round; }
+.clock__hand { stroke: var(--color-ink); stroke-linecap: round; }
+.clock__hand--h { stroke-width: 4; }
+.clock__hand--m { stroke-width: 2; }
+.clock__hand--body { stroke: var(--color-accent); }
+.clock__pin { fill: var(--color-ink); }
+.clocks .bodytime__line, .clocks .bodytime__sub { grid-column: 1 / -1; text-align: center; justify-self: center; }
+.clocks .bodytime__line { font-size: var(--text-lg); }
+
+/* Tomorrow */
+.compare { display: grid; gap: var(--space-xs); max-width: 60ch; }
+.compare .lead { margin-top: 0; }
+.tomorrow, .exam, .share { display: grid; gap: var(--space-lg); padding-top: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); }
+.tomorrow__head { display: grid; gap: var(--space-xs); max-width: 60ch; }
+.tomorrow__head .lead { margin-top: 0; }
+.alert { width: 100%; height: auto; }
+.alert__line { fill: none; stroke: var(--color-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.alert__area { fill: var(--color-accent); opacity: 0.12; }
+.alert__peak { fill: var(--color-paper-3); opacity: 0.7; }
+.alert__tag { fill: var(--color-ink-2); }
+.alert__dip { fill: var(--color-paper); stroke: var(--color-ink); stroke-width: 2; }
+.results[data-reveal] .alert__line { stroke-dasharray: 1; animation: draw 1400ms var(--ease-out) 300ms both; }
+
+/* Disclosure for the tables */
+.more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--color-ink); border-radius: var(--radius-card); }
+.more summary:hover { color: var(--color-accent); }
+.more summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.more[open] summary { margin-bottom: var(--space-sm); }
+
+/* Exam mode */
+.exam__form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-md); }
+.exam__form .field { min-width: 10rem; }
+.exam__nights { display: grid; gap: var(--space-sm); margin: 0; padding-left: var(--space-lg); color: var(--color-ink-2); max-width: 65ch; }
+.exam__nights strong { color: var(--color-ink); font-weight: 400; margin-right: var(--space-xs); }
+.exam__out { display: grid; gap: var(--space-lg); }
+
+/* Reset timeline */
+.timeline { max-width: 45rem; }
+.tl__dim { stroke: var(--color-muted); opacity: 0.45; stroke-width: 10; stroke-linecap: round; }
+.tl__light { stroke: var(--color-accent); stroke-width: 10; stroke-linecap: round; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
+.key { display: inline-block; width: 18px; height: 8px; border-radius: 4px; margin-right: var(--space-2xs); vertical-align: middle; }
+.key--light { background: var(--color-accent); }
+.key--dim { background: var(--color-muted); opacity: 0.45; }
+.key--sleep { background: var(--night); }
+
+/* Share */
+.share p { max-width: 60ch; }
+.share__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+
 /* Reveal, once, on results */
 .results[data-reveal] > * { opacity: 0; transform: translateY(8px); animation: rise var(--dur-long) var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 80ms); }
 @keyframes rise { to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .dial[data-state="demo"] .night, .dial[data-state="demo"] .tonight-arc { animation: none; stroke-dasharray: none; }
+  .results[data-reveal] .alert__line { animation: none; stroke-dasharray: none; }
   button.cal__day { transition: none; }
   .results[data-reveal] > *, .dial .night, .dial .tonight-arc, .dial .marker-group, .dial .center-fig, .dial .center-label, .dial .skeleton { opacity: 1; transform: none; animation: none; }
 }
@@ -214,6 +281,7 @@ button.cal__day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-a
   .stat:first-child { border-top: 0; }
   .dial { padding: var(--space-md); }
   .history { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .answer { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
   .log__row--3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cal__day { min-height: 3rem; padding: var(--space-2xs); }
 }

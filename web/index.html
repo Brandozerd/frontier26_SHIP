@@ -96,10 +96,38 @@
     <section class="results" id="results" hidden aria-labelledby="results-title">
       <h2 id="results-title" class="visually-hidden">Your results</h2>
 
-      <div class="bodytime" id="bodytime-box">
-        <p class="bodytime__line" id="bodytime"></p>
-        <p class="bodytime__sub" id="bodytime-sub"></p>
+      <div class="answer">
+        <div class="answer__main">
+          <h2 class="answer__bed" id="answer-title">Bed at <span class="num" id="answer-time"></span></h2>
+          <p class="answer__sub" id="answer-sub"></p>
+        </div>
+        <div class="clocks" id="bodytime-box">
+          <figure class="clock">
+            <svg viewBox="0 0 120 120" id="clock-watch" aria-hidden="true"></svg>
+            <figcaption>Your watch <strong class="num" id="watch-time"></strong></figcaption>
+          </figure>
+          <figure class="clock clock--body">
+            <svg viewBox="0 0 120 120" id="clock-body" aria-hidden="true"></svg>
+            <figcaption>Your body <strong class="num" id="body-time"></strong></figcaption>
+          </figure>
+          <p class="bodytime__line" id="bodytime"></p>
+          <p class="bodytime__sub" id="bodytime-sub"></p>
+        </div>
       </div>
+
+      <section class="compare" id="compare" hidden aria-labelledby="compare-title">
+        <h2 id="compare-title">You and your friend</h2>
+        <p class="lead" id="compare-text"></p>
+      </section>
+
+      <section class="tomorrow" aria-labelledby="tomorrow-title">
+        <div class="tomorrow__head">
+          <h2 id="tomorrow-title">Tomorrow, hour by hour</h2>
+          <p class="lead" id="tomorrow-lead"></p>
+        </div>
+        <svg class="alert" id="alert-svg" role="img" aria-labelledby="alert-title"><title id="alert-title">How alert your body will be tomorrow, hour by hour</title></svg>
+        <p class="help" id="tomorrow-help">100 is a well-rested regular sleeper at their best. 0 is the edge of sleep. As modelled, if you go to bed at the time above.</p>
+      </section>
 
       <dl class="stats">
         <div class="stat">
@@ -120,21 +148,54 @@
       </dl>
 
       <div class="split">
-        <div class="tonight">
-          <h2>If you go to bed at</h2>
+        <div class="coach">
+          <h2>What your twin sees</h2>
+          <div class="coach__text" id="coach"></div>
+          <p class="confidence" id="confidence"></p>
+        </div>
+        <details class="more tonight">
+          <summary>Every bedtime tonight</summary>
           <table class="table">
             <thead>
               <tr><th scope="col">In bed</th><th scope="col">Asleep by</th><th scope="col">Sleep before alarm</th></tr>
             </thead>
             <tbody id="rows"></tbody>
           </table>
-        </div>
-        <div class="coach">
-          <h2>What your twin sees</h2>
-          <div class="coach__text" id="coach"></div>
-          <p class="confidence" id="confidence"></p>
-        </div>
+        </details>
       </div>
+
+      <section class="exam" aria-labelledby="exam-title">
+        <div class="reset__head">
+          <h2 id="exam-title">Exam mode</h2>
+          <p class="lead">Tell Twin when your exam is. It plans the nights before so your body is sharp at that hour, not at its low point.</p>
+        </div>
+        <form class="exam__form" id="exam-form">
+          <div class="field">
+            <label for="exam-day">Exam day</label>
+            <select id="exam-day" class="input"><option value="mon">Monday</option><option value="tue">Tuesday</option><option value="wed">Wednesday</option><option value="thu" selected>Thursday</option><option value="fri">Friday</option><option value="sat">Saturday</option><option value="sun">Sunday</option></select>
+          </div>
+          <div class="field">
+            <label for="exam-at">Starts at</label>
+            <input id="exam-at" class="input" type="time" value="08:00" min="05:00" max="20:00" required>
+          </div>
+          <button class="btn" type="submit" id="exam-go">Plan for it</button>
+        </form>
+        <div class="exam__out" id="exam-out" hidden aria-live="polite">
+          <dl class="stats stats--2">
+            <div class="stat">
+              <dt>Carry on as you are</dt>
+              <dd class="num" id="exam-usual"></dd>
+              <p class="stat__note" id="exam-usual-note"></p>
+            </div>
+            <div class="stat stat--plan">
+              <dt>With the plan</dt>
+              <dd class="num" id="exam-plan"></dd>
+              <p class="stat__note" id="exam-plan-note"></p>
+            </div>
+          </dl>
+          <ol class="exam__nights" id="exam-nights"></ol>
+        </div>
+      </section>
 
       <section class="reset" aria-labelledby="reset-title">
         <div class="reset__head">
@@ -154,16 +215,31 @@
           </div>
         </dl>
         <p class="help reset__evidence" id="reset-evidence"></p>
-        <table class="table">
-          <thead>
-            <tr><th scope="col">Night</th><th scope="col">In bed</th><th scope="col">Asleep by</th><th scope="col">Wake</th><th scope="col">Outside light until</th></tr>
-          </thead>
-          <tbody id="plan-rows"></tbody>
-        </table>
+        <svg class="acto timeline" id="timeline" role="img" aria-labelledby="timeline-title"><title id="timeline-title">The seven nights of the reset: light, dim evening and sleep</title></svg>
+        <p class="legend"><span class="key key--light"></span>Outside light <span class="key key--dim"></span>Lights down <span class="key key--sleep"></span>Asleep</p>
+        <details class="more">
+          <summary>The reset as a table</summary>
+          <table class="table">
+            <thead>
+              <tr><th scope="col">Night</th><th scope="col">In bed</th><th scope="col">Asleep by</th><th scope="col">Wake</th><th scope="col">Outside light until</th></tr>
+            </thead>
+            <tbody id="plan-rows"></tbody>
+          </table>
+        </details>
         <div class="reset__actions">
           <button class="btn btn--line" type="button" id="ics">Add the reset to my calendar</button>
           <p class="help">Simulated with the same model as your clock. A guide, not a promise.</p>
         </div>
+      </section>
+
+      <section class="share" aria-labelledby="share-title">
+        <h2 id="share-title">Share your twin</h2>
+        <p>A card with where your body lives and tonight’s bedtime, or a link that lays a friend’s week over yours. Nothing is uploaded: your week travels inside the link.</p>
+        <div class="share__actions">
+          <button class="btn" type="button" id="share-card">Share my card</button>
+          <button class="btn btn--line" type="button" id="friend-link">Copy a link for a friend</button>
+        </div>
+        <p class="help" id="share-help" aria-live="polite"></p>
       </section>
     </section>
 

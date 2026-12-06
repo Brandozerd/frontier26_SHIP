@@ -149,6 +149,30 @@ def run_span(m, state, t0, t1, light, asleep, trace=None):
     return state, t
 
 
+def margin(m, state):
+    """How far sleep pressure is below the fall-asleep threshold: the model's own measure of alertness."""
+    up, _ = _thresholds(m, state)
+    return float(up - state[3])
+
+
+def day_after(m, state, t_end, asleep, wake, hours=17.0, light=None):
+    """From the state at `t_end`, stay up until `asleep` (clock hour, tonight), sleep until `wake`, then
+    record alertness every half hour for `hours`. Returns [(clock hour, margin), ...] and the final state."""
+    light = light or (lambda t: awake_lux(t % 24))
+    base = int(t_end // 24)
+    a = base * 24 + evening(asleep)
+    if a <= t_end:
+        a = t_end + DT
+    w = (base + 1) * 24 + wake
+    state, t = run_span(m, state, t_end, a, light, False)
+    state, t = run_span(m, state, t, w, None, True)
+    out = []
+    for k in range(int(hours * 2) + 1):
+        out.append((round((wake + k / 2) % 24, 2), margin(m, state)))
+        state, t = run_span(m, state, t, t + 0.5, light, False)
+    return out, state
+
+
 def fmt(h):
     return "--" if h is None else f"{int(h) % 24:02d}:{int(round((h % 1) * 60)) % 60:02d}"
 

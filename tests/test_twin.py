@@ -106,3 +106,16 @@ def test_morning_light_moves_the_clock_earlier():
     before = twin.analyze(nights, alarm=6.5)["melatonin_onset"]
     lit = [dict(n, outside=True) for n in nights]
     assert twin.analyze(lit, alarm=6.5)["melatonin_onset"] < before
+
+
+def test_tomorrow_has_a_peak_and_a_regular_sleeper_wakes_sharper():
+    regular = twin.analyze([{"day": None, "bed": 23.0, "wake": 7.0, "alarm": False}] * 10, alarm=7.0)["tomorrow"]
+    late = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5)["tomorrow"]
+    assert 0 <= late["waking_score"] < regular["waking_score"] <= 100
+    assert regular["peak"]["score"] >= 90 and 8 <= regular["peak"]["from"] <= 14
+
+
+def test_exam_plan_beats_carrying_on():
+    r = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, exam_day="thu", exam_at=8.0)["exam"]
+    assert [n["day"] for n in r["nights"]] == ["mon", "tue", "wed"]
+    assert r["plan_score"] > r["usual_score"]
