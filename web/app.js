@@ -284,17 +284,43 @@ function setConfidence(r, ai) {
 }
 
 let coachRun = 0;
+/* AI coach notes are saved per result, so rebuilding the same week, or the sample, costs no free-model quota */
+const COACH_KEY = "twin.coach";
+function coachKey(r) {
+  const s = JSON.stringify([r.best, r.plan, r.debt_h, r.alarm, r.need_h, r.melatonin_onset, r.window_opens, r.exam]);
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+function savedCoach() { try { return JSON.parse(localStorage.getItem(COACH_KEY)) || {}; } catch { return {}; } }
+let sampleCoach = null;
+async function knownCoach(key) {
+  const mine = savedCoach()[key];
+  if (mine) return mine;
+  try { sampleCoach ??= await (await fetch("/sample-coach.json")).json(); } catch { sampleCoach = {}; }
+  return sampleCoach[key] || null;
+}
+function keepCoach(key, paragraphs) {
+  const all = savedCoach();
+  all[key] = paragraphs;
+  const keys = Object.keys(all);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 20))) delete all[k];  // keep the last 20
+  try { localStorage.setItem(COACH_KEY, JSON.stringify(all)); } catch {}
+}
+
 async function askCoach(r) {
-  const run = ++coachRun, box = $("coach");
+  const run = ++coachRun, box = $("coach"), key = coachKey(r);
   box.setAttribute("aria-busy", "true");
   try {
-    let paragraphs = null;
+    let paragraphs = await knownCoach(key);
+    const fresh = !paragraphs;
     for (let tries = 0; tries < 2 && !paragraphs && run === coachRun; tries++) {  // free models are busy now and then
       if (tries) await new Promise((ok) => setTimeout(ok, 2500));
       const res = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r) });
       ({ paragraphs } = res.ok ? await res.json() : {});
     }
     if (run !== coachRun || !paragraphs) return;
+    if (fresh) keepCoach(key, paragraphs);
     box.replaceChildren(...paragraphs.map((t) => Object.assign(document.createElement("p"), { textContent: t })));
     setConfidence(r, true);
   } catch { /* keep the rule-based coach */ }
