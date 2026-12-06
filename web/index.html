@@ -48,6 +48,8 @@
             </div>
           </div>
 
+          <label class="check"><input type="checkbox" id="age"> I’m 13 or older, and if I’m under 18 a parent or guardian knows I use Twin. <a href="#privacy">Privacy</a></label>
+
           <div class="log__actions">
             <button class="btn" type="submit" id="build">Build my twin</button>
             <button class="btn btn--line" type="button" id="sample">Try a sample week</button>
@@ -273,26 +275,33 @@
     <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>
       <p>Twin replays your nights through a published model of the human body clock and sleep pressure (Skeldon and colleagues, 2023), run with the open-source circadian package. It then asks the model what happens if you go to bed at each time tonight, and runs a week of earlier light and bedtimes forward to see where your clock would land.</p>
-      <p>Melatonin timing is calibrated to studies of teens and young adults. Fall-asleep times were tested on 476 nights of open Fitbit data from 16 adults, against two simple guesses Twin has to beat:</p>
+      <p>Melatonin timing is calibrated to studies of teens and young adults. When you&rsquo;ll fall asleep was tested on 476 nights of open Fitbit data from 16 adults, against two simple guesses Twin has to beat:</p>
       <table class="table how__table">
         <thead>
           <tr><th scope="col">Minutes off, on average</th><th scope="col">Usual bedtime (371 nights)</th><th scope="col">Earlier than usual (105 nights)</th></tr>
         </thead>
         <tbody>
-          <tr><td>Bedtime + 15 minutes</td><td class="num">10</td><td class="num">11</td></tr>
-          <tr><td>Your own average</td><td class="num">5</td><td class="num">8</td></tr>
-          <tr><td>Twin</td><td class="num">5</td><td class="num">33</td></tr>
+          <tr><td>Bedtime + 15 minutes</td><td class="num">10.2</td><td class="num">11.2</td></tr>
+          <tr><td>Your own average</td><td class="num">5.1</td><td class="num">7.9</td></tr>
+          <tr><td>Twin</td><td class="num">4.9</td><td class="num">8.1</td></tr>
         </tbody>
       </table>
-      <p>At your usual bedtime Twin matches your own average, because it starts from it. Before an earlier bedtime the model warns you will lie awake about half an hour longer; the wearables saw about 3 minutes longer. A Fitbit only starts counting once you lie still, so it cannot see that time awake, and the model may also overstate it. Treat those warnings, the alertness curve and exam scores as model estimates: none has been checked against measured alertness or test results.</p>
-      <p>Your average can only repeat last week. Twin is for the questions it cannot answer: what an earlier bedtime, morning light or an exam week would do to your clock.</p>
-      <p>Your log is sent to Twin&rsquo;s server to run the model and is not kept there; your history stays in this browser. Light is estimated unless you report it. Twin is a wellness tool, not medical advice.</p>
+      <p>Twin uses your own usual time to fall asleep: the middle of what you tell it, not the average, so one bad night doesn&rsquo;t skew it. An earlier version also asked the model how much longer you&rsquo;d lie awake before an earlier bedtime. On this data that made it worse (33 minutes off), so it was removed.</p>
+      <p>Instead, Twin won&rsquo;t suggest a bedtime before your body&rsquo;s sleep window: about 2 hours after melatonin onset, the gap measured in teens and young adults. The model only says where that window sits and how light moves it. The window, the alertness curve and exam scores are model estimates, not checked against measured alertness or test results.</p>
+      <p>Your average can only repeat last week. Twin is for the questions it cannot answer: what morning light, a gentler bedtime or an exam week would do to your clock.</p>
+    </section>
+
+    <section class="how" id="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy</h2>
+      <p>Twin is for ages 13 and up. Your nights are sent to Twin&rsquo;s server only to run the model, and it keeps nothing: no accounts, no database, no logging of what you send. The host, Vercel, records that a request happened, not what was in it.</p>
+      <p>Your history, check-ins and backups stay in this browser until you clear them. A friend link holds your week after the # in the address, which browsers don&rsquo;t send to servers, but anyone with the link can read that week. Share it only with people you&rsquo;d show it to.</p>
+      <p>Twin is a wellness tool, not medical advice. If poor sleep keeps going, talk to a doctor.</p>
     </section>
   </main>
 
   <footer class="foot container">
     <p>Built for FRONTIER//26. Not medical advice.</p>
-    <a href="https://github.com/brandozerd/frontier26_SHIP">Source</a>
+    <span class="foot__links"><a href="#privacy">Privacy</a> <a href="https://github.com/brandozerd/frontier26_SHIP">Source</a></span>
   </footer>
 
   <noscript><p class="container">Twin needs JavaScript to build your clock.</p></noscript>

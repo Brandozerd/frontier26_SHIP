@@ -5,7 +5,7 @@
 Type a week of sleep in plain words ("tuesday midnight-ish to 6, alarm"). Twin replays it through a published
 model of the human body clock and tells you:
 
-- **When sleep will actually come tonight**, and how long you'd lie awake if you went to bed earlier.
+- **Tonight's bedtime**: early enough for the sleep you need, but not before your body's sleep window opens.
 - **Your sleep debt** over the last week, against the sleep you say you need.
 - **Weekend jet lag**: how far your weekend sleep drifts from school nights.
 - **When your body's evening starts** (melatonin onset) and its low point, drawn on a 24 hour dial.
@@ -21,7 +21,7 @@ model of the human body clock and tells you:
 ## The problem
 
 Students with early school mornings and late weekends are told "just go to bed earlier". But your body clock
-moves with your schedule. After a late weekend, an early bedtime often means lying awake, and an alarm close to
+moves with your schedule. After a late weekend, an early bedtime can fall before your body is ready, and an alarm close to
 your body's low point feels rough even after a full night. Sleep apps track what happened. Twin models *why*,
 and what happens if you change it tonight.
 
@@ -32,8 +32,8 @@ and what happens if you change it tonight.
 2. **Simulate.** `engine.py` runs the Skeldon et al. (2023) model of the circadian clock and sleep pressure,
    from the open-source [`circadian`](https://github.com/Arcascope/circadian) package. It burns in two weeks of
    your average schedule, then replays your logged nights hour by hour, with sleep forced to match your log.
-3. **Ask "what if".** From the end of your log, it copies the model and tries bedtimes from 9 pm to 1 am,
-   reporting when sleep comes and how much you get before your alarm.
+3. **Find the window.** The model's melatonin onset plus the 2 hour gap measured in teens and young adults gives
+   your sleep window. Tonight's bedtime is the one that gets your sleep before the alarm without starting before it.
 4. **Explain.** A coach turns the numbers into a few plain sentences.
 
 The model was calibrated so a regular 11 pm to 7 am sleeper falls asleep before midnight; the stock settings put
@@ -50,16 +50,18 @@ Hosted free on Vercel. Tests: `python -m pytest tests`.
   you usually take and starts from that, adding only the model's extra delay for going to bed earlier than usual.
   It also shows how far its guesses were off.
 - **A plan can ask for the impossible.** Bedtime = alarm minus the sleep you need is often earlier than your body
-  can fall asleep. *Fix:* the seven night reset tries each night before committing to it, and only moves bedtime
-  earlier when the model says you'd fall asleep within 20 minutes. If that never reaches your goal in a week, it
-  says so and stops short instead of pretending.
+  is ready. *Fix:* the seven night reset moves bedtime 15 minutes a night at most, and never before that night's
+  sleep window (about 2 hours after melatonin onset, which the model moves with the light you get). If that doesn't
+  reach your goal in a week, it says so and stops short instead of pretending.
 - **Typed logs have no dates.** Twin dates them ending last night and says which dates it used; any night can be
   removed from the calendar.
 - **Nights live in one browser.** Nothing leaves your device. *Fix:* save a backup file and restore it elsewhere.
 - **One week is not much.** Confidence is shown as low under ten nights.
-- **Privacy.** Your log is sent to Twin's server to run the model and is not stored there. History and check-ins
-  stay in your browser. A friend link carries the week in the part of the URL after `#`, which browsers do not send
-  to servers; anyone you give the link to can read that week.
+- **Privacy and age.** Twin is for ages 13 and up; building your own twin asks you to confirm that, and that a
+  parent or guardian knows if you're under 18. Your log is sent to Twin's server to run the model and is not kept:
+  no accounts, no database, no logging of request bodies (Vercel records that a request happened, not its content).
+  History and check-ins stay in your browser. A friend link carries the week after the `#` in the URL, which
+  browsers do not send to servers; anyone you give the link to can read that week. The page has a Privacy section.
 - Twin is a wellness tool, not medical advice.
 
 ## Checked against research and real data
@@ -78,36 +80,25 @@ up to 1.0 h after a weekend of bright morning light (Misiunaite 2020). The page 
 **Falling asleep (open data).** `validate/fitbit.py` replays the open Fitabase Fitbit data (Zenodo 53894, CC BY 4.0;
 784 nights, 22 adults). For each of 476 nights with 3+ nights before it, Twin predicts when sleep comes:
 
-| Prediction | Mean error | Median error |
-|---|---|---|
-| Raw model (first version) | 30 min | 8 min |
-| Bedtime + 15 minutes | 10 min | 11 min |
-| Bedtime + your own average so far | 6 min | 4 min |
-| Twin now: your usual time to fall asleep + the model's extra delay for an earlier bedtime | 11 min | 5 min |
-
-Split by bedtime (`validate/fitbit.py` prints this too):
-
-| Mean error, minutes | Usual bedtime (371 nights) | Earlier than usual (105 nights) |
-|---|---|---|
-| Bedtime + 15 minutes | 10 | 11 |
-| Your own average | 5 | 8 |
-| Twin | 5 | 33 |
+| Mean error, minutes | All 476 nights | Usual bedtime (371) | Earlier than usual (105) |
+|---|---|---|---|
+| Raw model (first version) | 29.7 | | |
+| Bedtime + 15 minutes | 10.4 | 10.2 | 11.2 |
+| Bedtime + your own average so far | 5.8 | 5.1 | 7.9 |
+| Your usual + the model's extra wait for an earlier bed (removed) | 11.1 | 4.9 | 33.1 |
+| **Twin now: your own usual (the median)** | **5.6** | **4.9** | **8.1** |
 
 What it showed, plainly:
 
-- **At your usual bedtime, Twin ties your own average**, because it now starts from your own usual time to fall
-  asleep (15 minutes, the lab figure for healthy teens, until you've checked in 3 times). The raw model alone was
-  30 minutes off.
-- **Before an earlier bedtime, the model warns you'll lie awake ~30 minutes longer. The wearables saw ~3** (7 to 10
-  minutes). The direction matches; the size does not. Fitted to this data person by person, the best weight for the
-  model's extra delay is zero. Two reasons it might still be right: a Fitbit starts its sleep record when you go
-  still, not when you get into bed, so it is blind to exactly this lying-awake time; and these are adults who chose
-  their own bedtimes, not teens told to go to bed early. Two reasons it might be wrong: the model is a population
-  model, and its "forbidden zone" before sleep may be narrower in real people. Settling it needs lights-out times,
-  which is what Twin's check-in collects. Until then, Twin shows these warnings as model estimates.
-- **So why not just use your average?** Because your average can only repeat last week. It cannot say what an
-  earlier bedtime, a week of morning light or an exam on Thursday will do to your clock. That is Twin's job, and it
-  is the part that still needs real-world proof.
+- **The model is bad at minutes-to-fall-asleep.** Alone it was 30 minutes off. Its extra wait for going to bed
+  earlier than usual (about 30 minutes) was ten times what the wearables saw (about 3), and fitted person by person
+  its best weight was zero. So Twin dropped it. A Fitbit can't see time lying awake before you go still, so this
+  doesn't prove the model wrong, but Twin no longer claims what the data can't back.
+- **Your own record is the best predictor**, and Twin uses its median rather than its mean, so one bad night doesn't
+  drag it. Overall that is 5.6 minutes off against 5.8 for the plain average: a tie, not a win.
+- **What the model is still for:** where your body clock sits (melatonin onset, calibrated to published data), how
+  light and a schedule move it, and alertness. Your average can only repeat last week; it can't say what a week of
+  morning light, a gentler bedtime or an exam on Thursday would do. Those answers are model estimates and say so.
 
 **Alertness.** The model falls asleep when sleep pressure crosses a threshold set by the body clock. Twin's
 alertness score is how far below that threshold you are, scaled so a well-rested regular sleeper at their best is

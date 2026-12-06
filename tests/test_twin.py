@@ -51,8 +51,8 @@ def test_reset_plan_moves_the_clock_earlier():
     r = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, need=8.5)
     p = r["plan"]
     assert [n["day"] for n in p["nights"]] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-    assert p["target_bed"] == 22.0
-    assert p["final_bed"] == p["nights"][-1]["bed"] and p["reaches_target"] == (p["final_bed"] == 22.0)
+    assert p["target_bed"] == 21.75  # 6:30 alarm - 8.5 h - 15 min to fall asleep
+    assert p["final_bed"] == p["nights"][-1]["bed"] and p["reaches_target"] == (p["final_bed"] == 21.75)
     assert p["plan"]["melatonin_onset"] < p["usual"]["melatonin_onset"]
 
 
@@ -94,11 +94,21 @@ def test_api_accepts_dated_nights():
 
 
 @pytest.mark.parametrize("bed", [23.5, 1.5])
-def test_reset_never_asks_for_a_bedtime_you_would_lie_awake_at(bed):
+def test_reset_steps_gently_and_never_before_the_sleep_window(bed):
     nights = [{"day": d, "bed": bed, "wake": 6.5, "alarm": True} for d in ["mon", "tue", "wed", "thu", "sun"]]
     p = twin.analyze(nights, alarm=6.5, need=8.5)["plan"]
-    assert all(n["latency_min"] is not None and n["latency_min"] <= twin.MAX_LATENCY for n in p["nights"])
+    beds = [twin.engine.evening(n["bed"]) for n in p["nights"]]
+    assert all(a - b <= twin.MAX_STEP + 1e-9 for a, b in zip(beds, beds[1:]))
+    assert all(twin.engine.evening(n["asleep"]) >= twin.engine.evening(n["window"]) - 1e-9 for n in p["nights"])
     assert p["plan"]["slept_h"] > p["usual"]["slept_h"]
+
+
+def test_best_bedtime_is_need_based_but_not_before_the_window():
+    regular = twin.analyze([{"day": None, "bed": 23.0, "wake": 7.0, "alarm": False}] * 10, alarm=7.0, need=8.0)
+    assert regular["best"]["bed"] == 22.75 and not regular["best"]["before_window"]
+    late = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, need=8.5)
+    assert twin.engine.evening(late["best"]["asleep"]) >= twin.engine.evening(late["window_opens"]) - 1e-9
+    assert all(t["latency_min"] == late["usual_latency_min"] for t in late["tonight"])
 
 
 def test_morning_light_moves_the_clock_earlier():

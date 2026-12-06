@@ -13,7 +13,6 @@ function clock(h) {
   const h12 = hh % 12 === 0 ? 12 : hh % 12;
   return `${h12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
 }
-const awake = (min) => min >= 105 ? `over ${Math.floor(min / 60)} hours` : min >= 50 ? "about an hour" : `about ${Math.round(min / 10) * 10} minutes`;
 const hours = (h) => `${Number(h).toFixed(1)}<span class="u">h</span>`;
 
 function el(name, attrs = {}, text) {
@@ -113,9 +112,9 @@ function showBedtime(i) {
   $("center-fig").textContent = clock(t.bed).replace(/\s(am|pm)/, "");
   $("center-label").textContent = `${clock(t.bed).slice(-2)}, ${t.bed === r.best.bed ? "best bedtime" : "in bed"}`;
   scrub.setAttribute("aria-valuetext", clock(t.bed));
-  scrubOut.textContent = t.latency_min > 10
-    ? `Lying awake ${awake(t.latency_min)}, asleep by ${clock(t.asleep)}. ${t.slept_h.toFixed(1)} hours before your alarm.`
-    : `Asleep by ${clock(t.asleep)}. ${t.slept_h.toFixed(1)} hours before your alarm.`;
+  scrubOut.textContent = t.before_window
+    ? `That’s before your body’s sleep window opens, around ${clock(r.window_opens)}, so sleep may not come on time.`
+    : `Asleep by about ${clock(t.asleep)}. ${t.slept_h.toFixed(1)} hours before your alarm.`;
 }
 scrub.addEventListener("input", () => showBedtime(+scrub.value));
 
@@ -124,9 +123,9 @@ const unit = (h) => h == null ? "–" : clock(h).replace(/\s(am|pm)/, '<span cla
 
 function renderPlan(r) {
   const p = r.plan, n = p.nights;
-  $("reset-lead").textContent = `Wake at ${clock(r.alarm)} on school days, get outside in the first hour, dim the lights two hours before bed, and move bedtime from ${clock(n[0].bed)} to ${clock(p.final_bed)}. ` +
-    (p.reaches_target ? "Every bedtime is one the model says you’d fall asleep within 20 minutes of."
-      : `Your ${r.need_h} hours needs bed by ${clock(p.target_bed)}, but the model says your body can’t fall asleep that early yet, so the week stops at ${clock(p.final_bed)}. Keep stepping after it.`);
+  $("reset-lead").textContent = `Wake at ${clock(r.alarm)} on school days, get outside in the first hour, dim the lights two hours before bed, and move bedtime from ${clock(r.best ? r.best.bed : n[0].bed)} to ${clock(p.final_bed)}. ` +
+    (p.reaches_target ? "Bedtime moves 15 minutes at most a night, and never before your body’s sleep window."
+      : `Your ${r.need_h} hours needs bed by ${clock(p.target_bed)}. Moving 15 minutes a night, and never before your body’s sleep window, the week gets to ${clock(p.final_bed)}. Keep stepping after it.`);
   $("c-usual").innerHTML = unit(p.usual.melatonin_onset);
   $("c-plan").innerHTML = unit(p.plan.melatonin_onset);
   $("c-usual-note").textContent = `About ${p.usual.slept_h} hours in bed on school nights, from your log.`;
@@ -200,11 +199,11 @@ function loadLog() {
 function coachText(r) {
   const out = [];
   if (r.best) {
-    const early = r.tonight[0];
-    out.push(`Tonight, sleep is unlikely to come before <strong>${clock(r.best.asleep)}</strong>. ` +
-      (early && early.latency_min > 45
-        ? `Going to bed at ${clock(early.bed)} mostly means lying awake for ${awake(early.latency_min)}.`
-        : `An earlier bedtime should work tonight.`));
+    out.push(r.window_opens == null ? `Bed at <strong>${clock(r.best.bed)}</strong> tonight.`
+      : `Your body’s sleep window opens around <strong>${clock(r.window_opens)}</strong>, about 2 hours after melatonin onset. ` +
+        (r.best.slept_h < r.need_h - 0.01
+          ? `Much earlier than ${clock(r.best.bed)} probably won’t buy sleep tonight. The reset below moves the window.`
+          : `${clock(r.best.bed)} gets your ${r.need_h} hours inside it.`));
   }
   if (r.temp_low != null) {
     const gap = ((r.alarm - r.temp_low) % 24 + 24) % 24;
@@ -367,6 +366,7 @@ async function build() {
   clearError();
   const text = nightsEl.value.trim();
   if (!text) return setError("Add at least three nights, one a line.");
+  if (!ageOk() && text !== (await getSample()).trim()) return setError("Tick the age box first. Twin is for ages 13 and up.");
   busy(true);
   drawLoading();
   try {
@@ -399,6 +399,7 @@ $("checkin").addEventListener("submit", async (e) => {
   e.preventDefault();
   const date = $("ci-date").value, bed = toHours($("ci-bed").value), wake = toHours($("ci-wake").value);
   if (!date || bed == null || wake == null) return;
+  if (!ageOk()) { $("ci-out").closest("form").querySelector("button[type=submit]")?.focus(); return setError("Tick the age box first. Twin is for ages 13 and up."); }
   const night = { bed, wake, alarm: $("ci-alarm").value === "1" };
   const asleep = toHours($("ci-asleep").value);
   if (asleep != null) night.asleep = asleep;
@@ -583,7 +584,7 @@ function renderKnows(r) {
   const k = r.checks || [], told = historyDates().filter((d) => history[d].asleep != null).length;
   if (r.latency_learned) {
     const miss = k.length ? Math.round(k.reduce((a, c) => a + Math.abs(c.gap_min), 0) / k.length) : null;
-    $("knows").textContent = `You usually take about ${r.usual_latency_min} minutes to fall asleep, so Twin starts from that and adds only the extra wait of going to bed earlier than usual.` +
+    $("knows").textContent = `You usually take about ${r.usual_latency_min} minutes to fall asleep, so Twin uses that.` +
       (miss == null ? "" : ` Over your last ${k.length} check-ins, its guess was off by about ${miss} minutes.`);
   } else {
     $("knows").textContent = `Lime ticks are when you said you fell asleep. Until you’ve told Twin 3 times, it assumes ${r.usual_latency_min ?? 15} minutes, typical for healthy teens. ${told} so far.`;
@@ -596,8 +597,8 @@ function renderAnswer(r) {
   const b = r.best;
   $("answer-title").innerHTML = b ? `Bed at <span class="num">${ampm(b.bed)}</span>` : "No bedtime gets you real sleep tonight";
   $("answer-sub").textContent = !b ? "Your alarm is too close to when your body is ready to sleep. Look at the reset below."
-    : b.latency_min > 20 ? `You’ll likely lie awake ${awake(b.latency_min)} at any earlier time. Asleep by ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`
-    : `Asleep by ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`;
+    : r.window_opens != null && b.slept_h < r.need_h - 0.01 ? `Your body’s sleep window opens around ${clock(r.window_opens)}. Asleep by about ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`
+    : `Asleep by about ${clock(b.asleep)}, ${b.slept_h.toFixed(1)} hours before your ${clock(r.alarm)} alarm.`;
 }
 
 /* Two clocks: your watch and your body */
@@ -828,6 +829,12 @@ async function start() {
     caption.textContent = f ? "A friend’s week. Log yours to see how your body clocks compare." : "A sample week. Log yours to draw your own.";
   } catch { drawEmpty(); }
 }
+
+/* Age: 13+, and a parent or guardian knows if under 18. Remembered on this device. */
+const ageBox = $("age");
+const ageOk = () => ageBox.checked;
+try { ageBox.checked = localStorage.getItem("twin.age") === "1"; } catch {}
+ageBox.addEventListener("change", () => { try { localStorage.setItem("twin.age", ageBox.checked ? "1" : "0"); } catch {} clearError(); });
 
 form.addEventListener("submit", (e) => { e.preventDefault(); build(); });
 $("sample").addEventListener("click", async () => {

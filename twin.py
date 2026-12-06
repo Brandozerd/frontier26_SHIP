@@ -1,5 +1,6 @@
 """Twin: turns a plain-text sleep log into body-clock results, using engine.py."""
 import copy
+import math
 import re
 
 import engine
@@ -128,23 +129,39 @@ def _usual_latency(nights):
     return round(told[len(told) // 2]) if len(told) >= 3 else DEFAULT_LATENCY, len(told)
 
 
-def _predict(m, state, t_end, nights, alarm):
-    """Anchor on how long *you* usually take to fall asleep, and let the model add only the extra delay
-    of going to bed earlier than usual. Checked on open Fitbit data (validate/fitbit.py): the raw model
-    put people awake ~36 min at their usual bedtime when the wearable saw ~8."""
+READY_GAP = 2.0  # hours from melatonin onset to sleep in teens and young adults (Sletten 2010; Crowley 2014)
+
+
+def _predict(nights, alarm):
+    """When sleep comes if you go to bed at `bed`: your own usual time to fall asleep, nothing more.
+    On open Fitbit data (validate/fitbit.py) this beat every model-based guess; the model's extra wait
+    for earlier bedtimes made predictions worse, so Twin no longer adds it."""
     base, _ = _usual_latency(nights)
-    ref = _tonight(m, state, t_end, _usual_bed(nights), alarm)
-    ref_lat = ref["latency_min"] if ref else 0
 
     def at(bed):
-        r = _tonight(m, state, t_end, bed, alarm)
-        if not r:
-            return None
-        latency = base + max(0, r["latency_min"] - ref_lat)
-        asleep = (bed + latency / 60) % 24
-        slept = max(0.0, min(r["slept_h"] + engine.evening(r["asleep"]) - engine.evening(asleep), (alarm - asleep) % 24))
-        return dict(r, asleep=round(asleep, 2), latency_min=round(latency), slept_h=round(slept, 2))
+        asleep = (bed + base / 60) % 24
+        return {"bed": bed, "asleep": round(asleep, 2), "latency_min": base, "slept_h": round((alarm - asleep) % 24, 2)}
     return at
+
+
+def _quarter_up(h):
+    return math.ceil(round(h * 4, 6)) / 4
+
+
+def _best(window, alarm, need, base):
+    """Bed early enough for the sleep you need, but not before your body's sleep window opens."""
+    want = engine.evening((alarm - need) % 24) - base / 60
+    bed = _quarter_up(max(want, engine.evening(window) - base / 60)) if window is not None else _quarter_up(want)
+    return min(max(bed, 21.0), 25.0) % 24
+
+
+def _window(m, state, t):
+    """Your body's sleep window tonight: about READY_GAP hours after melatonin onset, which the model moves
+    with the light you got. Probed on a copy from `t` (an evening) through a dim night."""
+    trace = []
+    engine.run_span(copy.deepcopy(m), state.copy(), t, t + 16, lambda x: DIM_LUX, False, trace)
+    d = engine.dlmo_hours(None, trace)
+    return None if not d else (d[0] + READY_GAP) % 24
 
 
 def checks(nights, alarm, last=7):
@@ -154,7 +171,7 @@ def checks(nights, alarm, last=7):
         if n.get("asleep") is None or i < 3:
             continue
         m, state, t_end, _ = engine.simulate([(x["bed"], x["wake"]) for x in nights[:i]], outside=_outside(nights[:i]))
-        r = _predict(m, state, t_end, nights[:i], alarm)(n["bed"])
+        r = _predict(nights[:i], alarm)(n["bed"])
         if not r:
             continue
         gap = ((n["asleep"] - r["asleep"] + 12) % 24 - 12) * 60
@@ -182,22 +199,25 @@ def analyze(nights, alarm=6.0, need=8.5, exam_day=None, exam_at=None):
 
     checked = checks(nights, alarm)
     usual_latency, told = _usual_latency(nights)
-    at = _predict(m, state, t_end, nights, alarm)
-    rows = [r for r in (at((21 + q / 4) % 24) for q in range(17)) if r]
-    best = max(rows, key=lambda r: (r["slept_h"], -r["latency_min"])) if rows else None
+    window = None if dlmo is None else round((dlmo + READY_GAP) % 24, 2)
+    at = _predict(nights, alarm)
+    rows = [dict(r, before_window=window is not None and engine.evening(r["asleep"]) < engine.evening(window) - 0.01)
+            for r in (at((21 + q / 4) % 24) for q in range(17))]
+    best_bed = _best(window, alarm, need, usual_latency)
+    best = next(r for r in rows if abs(r["bed"] - best_bed) < 0.01)
     last_day = next((n["day"] for n in reversed(nights) if n["day"]), None)
 
     return {
         "nights": [dict(n, slept_h=round(_duration(n), 2)) for n in nights],
-        "melatonin_onset": dlmo, "temp_low": temp_low,
+        "melatonin_onset": dlmo, "temp_low": temp_low, "window_opens": window,
         "debt_h": round(debt, 1), "need_h": need, "avg_h": round(sum(last7) / len(last7), 2),
         "social_jetlag_h": None if jetlag is None else round(jetlag, 1),
         "alarm": alarm, "tonight": rows, "best": best,
-        "plan": plan(m, state, t_end, pairs, [n["day"] for n in nights], alarm, need, best),
+        "plan": plan(m, state, t_end, pairs, [n["day"] for n in nights], alarm, need, best, usual_latency),
         "body_offset_h": None if dlmo is None else round(float(dlmo - reference_dlmo()), 1),
         "checks": checked, "usual_latency_min": usual_latency, "latency_learned": told >= 3,
         "tomorrow": tomorrow(m, state, t_end, best, alarm),
-        "exam": exam(m, state, t_end, pairs, [n["day"] for n in nights], alarm, need, best, exam_day, exam_at)
+        "exam": exam(m, state, t_end, pairs, [n["day"] for n in nights], alarm, need, best, exam_day, exam_at, usual_latency)
         if exam_day and exam_at is not None else None,
         "confidence": "low" if len(nights) < 10 else "medium",
     }
@@ -218,34 +238,32 @@ def _tonight(m, state, t_end, bed, alarm):
 MORNING_LUX, DIM_LUX = 5000.0, 20.0  # outdoor light in the first hour awake; dim screens and lamps before bed
 
 
-MAX_LATENCY = 20  # minutes; a bedtime the model says you'd lie awake longer than this is not one to ask for
+MAX_STEP = 0.25  # hours earlier per night at most: the usual advice is to move bedtime in 15 minute steps
 
 
-def _walk(m, state, t_end, start, goal, days, wakes, alarm):
+def _walk(m, state, t_end, start, goal, days, wakes, base):
     """Night by night: morning light after each wake, dim evenings, bedtime stepped from `start` toward `goal`,
-    but only as early as the model says you'd fall asleep within MAX_LATENCY minutes. Each night is probed
-    before it is committed. Returns the nights, the trace, and the model, state and time at the last wake."""
+    but never before that night's sleep window (see _window), which the light so far has moved.
+    Returns the nights, the trace, and the model, state and time at the last wake."""
     m2, s, t = copy.deepcopy(m), state.copy(), t_end
-    trace, nights, prev, n = [], [], start, len(days)
+    trace, nights, n, prev = [], [], len(days), start
     for k, (day, wake) in enumerate(zip(days, wakes)):
         wake_t, eve = t, (t // 24) * 24 + 18
         dim = lambda x: MORNING_LUX if x - wake_t < 1 else engine.awake_lux(x % 24)
         s, t = engine.run_span(m2, s, t, eve, dim, False, trace)
         want = max(goal, start - (start - goal) * (k + 1) / n)
-        cands = [want + q / 4 for q in range(int((prev + 1.5 - want) * 4) + 1)]  # may hold or step back
-        tried = [r for r in (_tonight(m2, s, t, round(c * 4) / 4 % 24, wake) for c in cands) if r]
-        ok = [r for r in tried if r["latency_min"] <= MAX_LATENCY]
-        pick = ok[0] if ok else (min(tried, key=lambda r: r["latency_min"]) if tried else None)
-        bed = pick["bed"] if pick else prev % 24
-        asleep = pick["asleep"] if pick else bed
-        bed_t, asleep_t, wake_t = eve - 18 + engine.evening(bed), eve - 18 + engine.evening(asleep), eve + 6 + wake
+        win = _window(m2, s, t)
+        floor = engine.evening(win) - base / 60 if win is not None else want
+        bed = min(_quarter_up(max(want, floor, prev - MAX_STEP)), start)
+        prev = bed
+        asleep = bed + base / 60
+        bed_t, asleep_t, wake_t = eve - 18 + bed, eve - 18 + asleep, eve + 6 + wake
         evening_light = lambda x: 0.0 if x >= bed_t else DIM_LUX if x >= bed_t - 2 else engine.awake_lux(x % 24)
         s, t = engine.run_span(m2, s, t, asleep_t, evening_light, False, trace)
         s, t = engine.run_span(m2, s, t, wake_t, None, True, trace)
-        nights.append({"day": day, "bed": bed, "wake": wake, "dim": (bed - 2) % 24, "light_until": (wake + 1) % 24,
-                       "asleep": round(asleep, 2), "latency_min": pick["latency_min"] if pick else None,
+        nights.append({"day": day, "bed": bed % 24, "wake": wake, "dim": (bed - 2) % 24, "light_until": (wake + 1) % 24,
+                       "asleep": round(asleep % 24, 2), "latency_min": base, "window": None if win is None else round(win, 2),
                        "slept_h": round((wake - asleep) % 24, 2)})
-        prev = engine.evening(bed)
     return nights, trace, m2, s, t
 
 
@@ -254,14 +272,14 @@ def _next_days(logged_days, n):
     return [DAYS[(DAYS.index(last_day) + k + 1) % 7] if last_day else None for k in range(n)]
 
 
-def plan(m, state, t_end, pairs, logged_days, alarm, need, best):
+def plan(m, state, t_end, pairs, logged_days, alarm, need, best, base=DEFAULT_LATENCY):
     """A 7 night reset: wake at the alarm (an hour later before free days), morning light, dim evenings,
     and a bedtime walked from tonight's best toward `alarm - need` (see _walk)."""
-    target = (alarm - need) % 24
+    target = (alarm - need - base / 60) % 24
     start = engine.evening(best["bed"] if best else pairs[-1][0])
     goal = engine.evening(target)
     days = _next_days(logged_days, 7)
-    nights, trace, *_ = _walk(m, state, t_end, start, goal, days, [alarm + 1 if d in FREE_NIGHTS else alarm for d in days], alarm)
+    nights, trace, *_ = _walk(m, state, t_end, start, goal, days, [alarm + 1 if d in FREE_NIGHTS else alarm for d in days], base)
     dl = engine.dlmo_hours(m, trace)
 
     m3 = copy.deepcopy(m)
@@ -312,7 +330,7 @@ def tomorrow(m, state, t_end, best, alarm):
             "dip": dip, "waking_score": pts[0]["score"], "clear_by": groggy}
 
 
-def exam(m, state, t_end, pairs, logged_days, alarm, need, best, day, at):
+def exam(m, state, t_end, pairs, logged_days, alarm, need, best, day, at, base=DEFAULT_LATENCY):
     """Plan the nights before an exam on `day` at `at` (clock hour) so you're as sharp as possible then.
     Wake 90 minutes before it that morning; compare with carrying on as logged."""
     upcoming = _next_days(logged_days, 7)
@@ -322,7 +340,7 @@ def exam(m, state, t_end, pairs, logged_days, alarm, need, best, day, at):
     days = upcoming[:n]
     exam_wake = max(at - 1.5, 4.0)
     wakes = [alarm] * (n - 1) + [min(exam_wake, alarm) if n > 1 else exam_wake]
-    goal = engine.evening((wakes[-1] - need) % 24)
+    goal = engine.evening((wakes[-1] - need - base / 60) % 24)
     start = engine.evening(best["bed"] if best else pairs[-1][0])
 
     def at_exam(m2, s, t):
@@ -330,7 +348,7 @@ def exam(m, state, t_end, pairs, logged_days, alarm, need, best, day, at):
         s, t = engine.run_span(m2, s, t, target, lambda x: engine.awake_lux(x % 24), False)
         return score(engine.margin(m2, s))
 
-    nights, _, m2, s, t = _walk(m, state, t_end, start, goal, days, wakes, alarm)
+    nights, _, m2, s, t = _walk(m, state, t_end, start, goal, days, wakes, base)
     planned = at_exam(m2, s, t)
     usual = [(b, w) for b, w in (pairs[-7:] * 7)[:n]]
     usual[-1] = (usual[-1][0], wakes[-1])
