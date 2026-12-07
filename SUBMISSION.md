@@ -17,7 +17,7 @@ SHIP (Buildathon)
 ## Links
 - Live demo: https://frontier26-ship.vercel.app
 - Source code: https://github.com/brandozerd/frontier26_SHIP
-- Demo video: [upload demo/twin-demo.mp4 to YouTube or Vimeo, unlisted, and paste the link] The narration is an AI voice (Piper text-to-speech, run locally).
+- Demo video: [upload demo/twin-demo.mp4 to YouTube or Vimeo, unlisted, and paste the link] The narration is an AI voice (Kokoro text-to-speech, run locally).
 
 ---
 

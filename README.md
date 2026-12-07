@@ -2,7 +2,7 @@
 
 **Your body clock, built from your week.** Live demo: https://frontier26-ship.vercel.app
 
-Demo video (104 s, narrated by a local text-to-speech voice, Piper): [`demo/twin-demo.mp4`](demo/twin-demo.mp4). A silent cut is in [`demo/twin-demo-silent.mp4`](demo/twin-demo-silent.mp4).
+Demo video (104 s, narrated by an AI voice, Kokoro, run locally): [`demo/twin-demo.mp4`](demo/twin-demo.mp4). A silent cut is in [`demo/twin-demo-silent.mp4`](demo/twin-demo-silent.mp4).
 
 Type a week of sleep in plain words ("tuesday midnight-ish to 6, alarm"). Twin replays it through a published
 model of the human body clock and tells you:
