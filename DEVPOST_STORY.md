@@ -18,28 +18,13 @@ Type a week of sleep the way you'd text a friend. Twin replays it through a publ
 ## How we built it
 **The body clock.** Twin uses the Skeldon et al. (2023) model of the circadian clock and sleep pressure, from the open-source `circadian` package. It burns in two weeks of your average schedule, then replays your logged nights hour by hour.
 
-**The sleep window.** Measured melatonin onset (DLMO) comes about 2 hours before sleep in teens and young adults (Crowley 2014, Sletten 2010):
-
-$$t_{\text{window}} = t_{\text{DLMO}} + 2\,\text{h}$$
-
-**Tonight's bedtime** is the later of "early enough for your sleep" and "not before your window", where \\( \ell \\) is how long *you* usually take to fall asleep:
-
-$$t_{\text{bed}} = \max\big(t_{\text{alarm}} - \text{need} - \ell,\;\; t_{\text{window}} - \ell\big)$$
+**The sleep window.** Your body is usually ready to sleep about 2 hours after melatonin starts, as measured in teens and young adults (Crowley 2014, Sletten 2010). Tonight's bedtime is early enough for the sleep you need before your alarm, but never before that window opens. It also uses how long *you* usually take to fall asleep.
 
 **The AI.** Free open models (Google Gemma 4) through OpenRouter read logs too messy for the rule-based parser and write the coach note from the model's numbers. If the AI is unavailable, Twin falls back to its own reader and coach, so it never breaks.
 
 **The stack.** Python and FastAPI on Vercel; plain HTML, CSS and JavaScript with hand-drawn SVG clocks and charts. 45 automated tests and a validation script anyone can rerun.
 
-**Checked against real data.** I replayed 476 nights of open Fitbit data (Fitabase, Zenodo 53894):
-
-| Method | Mean error falling asleep |
-|---|---|
-| Raw model, first version | 29.7 min |
-| Bedtime + 15 minutes | 10.4 min |
-| Your own average so far | 5.8 min |
-| **Twin now** | **5.6 min** |
-
-That's a **tie** with your own average, not a win, and the page says so. What the model adds is what an average can't do: where your body clock sits, and what morning light, a gentler bedtime or an exam on Thursday would change. Those answers are labelled as model estimates.
+**Checked against real data.** I replayed 476 nights of open Fitbit data (Fitabase, Zenodo 53894). Twin predicted when people fell asleep to within 5.6 minutes on average. The raw model was 29.7 minutes off, and a plain "your own average" was 5.8. That's a tie, not a win, and the page says so. What the model adds is what an average can't do: where your body clock sits, and what morning light, a gentler bedtime or an exam on Thursday would change. Those answers are labelled as model estimates.
 
 ## Challenges we ran into
 - **The stock model put sleep about two hours late**, which would have told students to stay up later. I recalibrated it against published melatonin data.
