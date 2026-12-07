@@ -88,8 +88,8 @@ would change. Those answers are labelled as model estimates.
 [In your own words.]
 
 ## What's next
-- A bigger, measured test with students: real fall-asleep times before and after, compared with a plain personal average on teen nights.
-- Validate on teen data. The open data I found was adult.
+- A bigger, measured test with students: real fall-asleep times before and after, compared with a plain personal average, with high school and college students.
+- Validate on teen and college student data. The open data I found was adult. Held out by person, Twin still ties a plain average (5.9 vs 6.1 and 4.9 vs 4.9 min); its bedtime rule, alertness and exam estimates are untested, and nothing is yet tested on teens or college students.
 - Let users report light from a phone sensor instead of estimating it.
 
 ## Intended impact

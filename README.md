@@ -120,6 +120,10 @@ What it showed, plainly:
   light and a schedule move it, and alertness. Your average can only repeat last week; it can't say what a week of
   morning light, a gentler bedtime or an exam on Thursday would do. Those answers are model estimates and say so.
 
+**Held-out check (`validate/heldout.py`).** The rules above were chosen on all the data, so I re-scored them on two fixed halves of the people, each alone: Twin 5.9 vs own average 6.1 minutes, and 4.9 vs 4.9. Across people, Twin's edge is -0.5 to +0.1 minutes (95% interval): still a tie, now measured honestly. I also tested tonight's bedtime rule (don't go to bed before your sleep window opens): only 6 nights had a window the model could place, too few to say anything, so that rule is **untested on real data**. The alertness curve and exam plans are untested too: this data has no alertness or test scores.
+
+**Not yet tested on teens or college students.** All the open nightly data I found is from adults. The melatonin timing comes from studies of teens and young adults, but Twin's predictions themselves have not been checked on high school or college students.
+
 **Alertness.** The model falls asleep when sleep pressure crosses a threshold set by the body clock. Twin's
 alertness score is how far below that threshold you are, scaled so a well-rested regular sleeper at their best is
 100 and the edge of sleep is 0. It is the model's own quantity, not a separate guess, and it has not been checked

@@ -34,6 +34,10 @@ Four students, me included, used Twin for about a week each. All four said it he
 ### Checked against real data
 I replayed 476 nights of open Fitbit data (Fitabase, Zenodo 53894). Twin predicted when people fell asleep to within 5.6 minutes on average. The raw model was 29.7 minutes off, and a plain "your own average" was 5.8. That's a tie, not a win, and the page says so. What the model adds is what an average can't do: where your body clock sits, and what morning light, a gentler bedtime or an exam on Thursday would change. Those answers are labelled as model estimates.
 
+Then I held it out: scored on two separate halves of the people, Twin was 5.9 vs 6.1 minutes and 4.9 vs 4.9. Still a tie. Twin's bedtime rule (not before your sleep window) and its alertness and exam estimates could not be checked on this data, so they are untested.
+
+**Twin has not been tested on teens or college students yet.** The open data was adults. The melatonin timing is from studies of teens and young adults, but Twin's own predictions are unchecked on students.
+
 ## Challenges we ran into
 - **The stock model put sleep about two hours late**, which would have told students to stay up later. I recalibrated it against published melatonin data.
 - **My first fall-asleep prediction lost to a plain average.** Its "extra wait for going to bed early" was ten times what wearables saw. I removed it and showed the result openly.
@@ -48,7 +52,7 @@ I replayed 476 nights of open Fitbit data (Fitabase, Zenodo 53894). Twin predict
 I learned how to bring open data into an AI project: I tested Twin's predictions against 476 nights of real Fitbit data, and connected free AI models to read messy sleep logs and explain the results. I also learned that testing on real data matters. My first idea looked smart but lost to a simple average, so I changed it.
 
 ## What's next for Twin (Wellness)
-- A bigger, measured test with students: log real fall-asleep times before and after, and compare against a plain personal average on teen nights.
-- Validate on teen data. The open data I found was adult.
+- A bigger, measured test with students: log real fall-asleep times before and after, and compare against a plain personal average, with high school and college students.
+- Validate on teen and college student data. The open data I found was adult.
 - Measure light with a phone sensor instead of estimating it.
 - Twin is a wellness tool, not medical advice. It's for ages 13+, with no accounts and no database; your history stays in your browser.
