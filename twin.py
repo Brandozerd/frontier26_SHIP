@@ -186,7 +186,7 @@ def checks(nights, alarm, last=7):
     return out[-last:]
 
 
-def analyze(nights, alarm=6.0, need=8.5, exam_day=None, exam_at=None):
+def analyze(nights, alarm=6.0, need=8.5, exam_day=None, exam_at=None, trip_shift=None):
     nights = nights[-21:]
     pairs = [(n["bed"], n["wake"]) for n in nights]
     m, state, t_end, trace = engine.simulate(pairs, outside=_outside(nights))
@@ -225,6 +225,7 @@ def analyze(nights, alarm=6.0, need=8.5, exam_day=None, exam_at=None):
         "tomorrow": tomorrow(m, state, t_end, best, alarm),
         "exam": exam(m, state, t_end, pairs, [n["day"] for n in nights], alarm, need, best, exam_day, exam_at, usual_latency)
         if exam_day and exam_at is not None else None,
+        "trip": trip(m, state, t_end, pairs, trip_shift) if trip_shift is not None else None,
         "confidence": "low" if len(nights) < 10 else "medium",
     }
 
@@ -376,3 +377,52 @@ sun bed 11 woke 6:30 alarm"""
 if __name__ == "__main__":
     import json
     print(json.dumps(analyze(parse_log(SAMPLE)), indent=1)[:2500])
+
+
+TRIP_STEP = 1.0  # hours per prep day: the usual travel advice shifts sleep about an hour a day before you go
+
+
+def _off(a, b):
+    return ((a - b + 12) % 24) - 12
+
+
+def trip(m, state, t_end, pairs, shift, prep_days=3, max_days=14):
+    """Jet lag: you fly `shift` hours east (+) or west (-) and then sleep at your usual clock times there.
+    Model estimate of how many days until your melatonin onset sits within an hour of local time, going
+    straight vs shifting sleep TRIP_STEP hours a day for `prep_days` days before you go, with morning light
+    (east) or evening light (west). Untested on real travellers."""
+    shift = max(-12.0, min(12.0, float(shift)))
+    if abs(shift) < 1:
+        return None
+    week = pairs[-7:]
+    bed = (sum(engine.evening(b) for b, _ in week) / len(week)) % 24
+    wake = sum(w for _, w in week) / len(week)
+    tr0 = engine.run_days(copy.deepcopy(m), state.copy(), t_end, [(bed, wake)] * 4, lambda t: engine.awake_lux(t % 24))[2]
+    home = engine.dlmo_hours(None, tr0)
+    if not home:
+        return None
+    target = (home[-1] - shift) % 24  # same local clock time, written in home hours
+    east = shift > 0
+
+    def go(prep):
+        m2, s, t = copy.deepcopy(m), state.copy(), t_end
+        steps = min(prep, int(abs(shift) / TRIP_STEP))
+        for k in range(1, steps + 1):
+            d = -k * TRIP_STEP if east else k * TRIP_STEP
+            b, w = (bed + d) % 24, (wake + d) % 24
+            light = (lambda w_: lambda x: engine.MORNING_OUT_LUX if 0 <= (x % 24 - w_) % 24 < 1 else engine.awake_lux(x % 24))(w) if east \
+                else (lambda b_: lambda x: engine.MORNING_OUT_LUX if 0 < (b_ - x % 24) % 24 <= 2 else engine.awake_lux(x % 24))(b)
+            s, t, _ = engine.run_days(m2, s, t, [(b, w)], light)
+        local = lambda x: engine.awake_lux((x + shift) % 24)
+        lb, lw = (bed - shift) % 24, (wake - shift) % 24
+        for day in range(1, max_days + 1):
+            s, t, tr = engine.run_days(m2, s, t, [(lb, lw)], local)
+            d = engine.dlmo_hours(None, tr)
+            if d and abs(_off(d[-1], target)) <= 1.0:
+                return day
+        return None
+
+    straight, prepped = go(0), go(prep_days)
+    return {"shift_h": shift, "direction": "east" if east else "west", "prep_days": min(prep_days, int(abs(shift) / TRIP_STEP)),
+            "days_straight": straight, "days_prepped": prepped, "max_days": max_days,
+            "rule_of_thumb_days": round(abs(shift) / (1.0 if east else 1.5))}

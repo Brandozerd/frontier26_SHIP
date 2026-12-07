@@ -926,3 +926,39 @@ $("sample").addEventListener("click", async () => {
 });
 drawEmpty();
 start();
+
+/* Trip mode: a city's standard UTC offset minus yours gives the hours you fly east (+) or west (-) */
+const TRIP_TZ = { "Honolulu": -10, "Anchorage": -9, "Los Angeles": -8, "San Francisco": -8, "Seattle": -8, "Vancouver": -8, "Denver": -7, "Phoenix": -7,
+  "Chicago": -6, "Austin": -6, "Mexico City": -6, "New York": -5, "Boston": -5, "Toronto": -5, "Atlanta": -5, "Miami": -5, "Bogotá": -5,
+  "São Paulo": -3, "Buenos Aires": -3, "Azores": -1, "London": 0, "Lisbon": 0, "Dublin": 0, "Paris": 1, "Berlin": 1, "Madrid": 1, "Amsterdam": 1,
+  "Lagos": 1, "Istanbul": 3, "Cairo": 2, "Nairobi": 3, "Dubai": 4, "Karachi": 5, "Mumbai": 5.5, "Bengaluru": 5.5, "Dhaka": 6, "Bangkok": 7,
+  "Jakarta": 7, "Singapore": 8, "Hong Kong": 8, "Beijing": 8, "Taipei": 8, "Manila": 8, "Seoul": 9, "Tokyo": 9, "Sydney": 10, "Auckland": 12 };
+$("trip-cities").replaceChildren(...Object.keys(TRIP_TZ).map((c) => Object.assign(document.createElement("option"), { value: c })));
+const dayWord = (n) => `${n} day${n === 1 ? "" : "s"}`;
+$("trip-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!lastBody) return;
+  const name = Object.keys(TRIP_TZ).find((c) => c.toLowerCase() === $("trip-city").value.trim().toLowerCase());
+  const out = $("trip-out"), go = $("trip-go");
+  if (!name) { out.hidden = false; $("trip-help").textContent = "Pick a city from the list."; return; }
+  const mine = -new Date().getTimezoneOffset() / 60;
+  const raw = Math.round((TRIP_TZ[name] - mine) * 2) / 2, shift = ((raw + 12) % 24 + 24) % 24 - 12; // the shorter way round the clock
+  go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Planning…";
+  try {
+    const [res, data] = await post("/api/twin", { ...lastBody, exam_day: undefined, exam_at: undefined, trip_shift: shift });
+    const x = res.ok && data.trip;
+    out.hidden = false;
+    if (!x) { $("trip-straight").textContent = "0"; $("trip-prep").textContent = "0"; $("trip-straight-note").textContent = ""; $("trip-prep-note").textContent = "";
+      $("trip-help").textContent = `${name} is within an hour of your time zone. No jet lag to plan for.`; return; }
+    const show = (v) => v == null ? `${x.max_days}+` : String(v);
+    $("trip-straight").innerHTML = `${show(x.days_straight)}<span class="u"> days</span>`;
+    $("trip-prep").innerHTML = `${show(x.days_prepped)}<span class="u"> days</span>`;
+    const h = Math.abs(x.shift_h);
+    $("trip-straight-note").textContent = `${name} is ${h} hour${h === 1 ? "" : "s"} ${x.direction}. Days until your body clock is within an hour of local time.`;
+    $("trip-prep-note").textContent = x.direction === "east"
+      ? `For ${dayWord(x.prep_days)} before you fly, go to bed and get up an hour earlier each day, with outside light right after waking.`
+      : `For ${dayWord(x.prep_days)} before you fly, go to bed and get up an hour later each day, with bright light in the evening.`;
+    $("trip-help").textContent = `Model estimate, not tested on real travellers. A common rule of thumb is about ${dayWord(x.rule_of_thumb_days)} for this trip. Ignores daylight saving time.`;
+  } catch { out.hidden = true; }
+  finally { go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Plan the trip"; }
+});

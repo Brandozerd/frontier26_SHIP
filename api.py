@@ -33,6 +33,7 @@ class LogIn(BaseModel):
     need: float = Field(8.5, ge=5, le=11)
     exam_day: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] | None = None
     exam_at: float | None = Field(None, ge=5, le=20)
+    trip_shift: float | None = Field(None, ge=-12, le=12)
 
 
 @app.post("/api/twin")
@@ -40,14 +41,14 @@ def build_twin(body: LogIn):
     if body.nights is not None:
         if len(body.nights) < 3:
             raise HTTPException(422, {"why": "Log at least three nights", "line": ""})
-        return dict(twin.analyze([n.model_dump() for n in body.nights], alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at), ai=coach.enabled())
+        return dict(twin.analyze([n.model_dump() for n in body.nights], alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at, trip_shift=body.trip_shift), ai=coach.enabled())
     try:
         nights = twin.parse_log(body.text)
     except twin.ParseError as e:
         nights = coach.parse_log(body.text)  # an open model reads messy logs; None without a key
         if not nights:
             raise HTTPException(422, {"why": e.why, "line": e.line})
-    return dict(twin.analyze(nights, alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at), ai=coach.enabled())
+    return dict(twin.analyze(nights, alarm=body.alarm, need=body.need, exam_day=body.exam_day, exam_at=body.exam_at, trip_shift=body.trip_shift), ai=coach.enabled())
 
 
 @app.post("/api/parse")

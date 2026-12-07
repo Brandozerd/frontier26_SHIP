@@ -203,6 +203,36 @@
         </div>
       </section>
 
+      <section class="exam" aria-labelledby="trip-title">
+        <div class="reset__head">
+          <h2 id="trip-title">Trip mode</h2>
+          <p class="lead">Flying to a hackathon or home for break? Pick where you&rsquo;re going. Twin estimates how many days your body clock needs to catch up, and how much a few days of shifting sleep before you leave would help.</p>
+        </div>
+        <form class="exam__form" id="trip-form">
+          <div class="field">
+            <label for="trip-city">Going to</label>
+            <input id="trip-city" class="input" list="trip-cities" placeholder="Search a city" autocomplete="off" required>
+            <datalist id="trip-cities"></datalist>
+          </div>
+          <button class="btn" type="submit" id="trip-go">Plan the trip</button>
+        </form>
+        <div class="exam__out" id="trip-out" hidden aria-live="polite">
+          <dl class="stats stats--2">
+            <div class="stat">
+              <dt>Fly and just live on local time</dt>
+              <dd class="num" id="trip-straight"></dd>
+              <p class="stat__note" id="trip-straight-note"></p>
+            </div>
+            <div class="stat stat--plan">
+              <dt>Shift before you go</dt>
+              <dd class="num" id="trip-prep"></dd>
+              <p class="stat__note" id="trip-prep-note"></p>
+            </div>
+          </dl>
+          <p class="help" id="trip-help"></p>
+        </div>
+      </section>
+
       <section class="reset" aria-labelledby="reset-title">
         <div class="reset__head">
           <h2 id="reset-title">Your seven night reset</h2>
