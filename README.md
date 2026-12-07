@@ -2,7 +2,7 @@
 
 **Your body clock, built from your week.** Live demo: https://frontier26-ship.vercel.app
 
-Demo video (107 s pitch: problem, demo, what is next; AI voice by Kokoro, sound by earshot, both run locally): [`demo/twin-demo.mp4`](demo/twin-demo.mp4). A silent cut is in [`demo/twin-demo-silent.mp4`](demo/twin-demo-silent.mp4).
+Demo video (115 s pitch: problem, demo incl. trip mode, what is next; AI voice by Kokoro, sound by earshot, both run locally): [`demo/twin-demo.mp4`](demo/twin-demo.mp4). A silent cut is in [`demo/twin-demo-silent.mp4`](demo/twin-demo-silent.mp4).
 
 Type a week of sleep in plain words ("tuesday midnight-ish to 6, alarm"). Twin replays it through a published
 model of the human body clock and tells you:
@@ -15,6 +15,7 @@ model of the human body clock and tells you:
 - **Tomorrow, hour by hour**: how alert you'll be, when you're sharpest and when the afternoon dip hits.
 - **Exam mode**: name the day and hour; Twin plans the nights before so you're sharp then, scored against
   carrying on as you are.
+- **Trip mode**: search a city or tap it on a 3D globe; Twin runs your body clock on the new time zone and estimates days to adjust, just flying vs a plan (an hour a day of shifted sleep before you go, light timed to your body-temperature low when you land). Uses a 24.2 h clock period (Czeisler 1999) and each city's real time zone. A model estimate, not tested on travellers.
 - **A seven night reset**, a sleep calendar, your pattern over two weeks, and a morning check-in that teaches
   Twin how long *you* take to fall asleep.
 - **Share**: a card of where your body lives and tonight's bedtime, or a link that lays a friend's week over yours.

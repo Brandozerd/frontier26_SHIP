@@ -39,6 +39,7 @@ Type a week of sleep in plain words. Twin replays it through a published model o
 - **Sleep debt and weekend jet lag** over the week.
 - **Tomorrow, hour by hour**: when you'll be sharpest and when the dip hits.
 - **Exam mode**: name the day and hour, and Twin plans the nights before.
+- **Trip mode**: search a city or tap it on a 3D globe; Twin estimates days to adjust to the new time zone, with and without a plan of shifted sleep and timed light. A model estimate, not tested on travellers.
 - **A seven night reset**: morning light, dim evenings, bedtime 15 minutes earlier a night, never before your
   body is ready.
 - **An AI coach** that explains it all in plain English, and an AI reader for messy logs ("up till one-ish, slept

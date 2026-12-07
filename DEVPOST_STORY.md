@@ -11,6 +11,7 @@ Type a week of sleep the way you'd text a friend. Twin replays it through a publ
 - **Sleep debt and weekend jet lag**
 - **Tomorrow, hour by hour**: when you'll be sharpest and when the dip hits
 - **Exam mode**: name the day and hour, and Twin plans the nights before
+- **Trip mode**: search a city or tap it on a 3D globe. Twin estimates how many days your body clock needs after the flight, with and without a plan: shift sleep an hour a day before you go, then get light at the right hours when you land. I travel to hackathons, so I built it for that
 - **A seven night reset**: morning light, dim evenings, bedtime 15 minutes earlier a night
 - **An AI coach** that explains it in plain English, and an **AI reader** for messy logs ("up till one-ish, slept in till half ten"). Twin shows what the AI read, so you can check it
 - **Share** a card of where your body lives, or overlay a friend's week on yours
@@ -22,11 +23,14 @@ Twin uses the Skeldon et al. (2023) model of the circadian clock and sleep press
 ### The sleep window
 Your body is usually ready to sleep about 2 hours after melatonin starts, as measured in teens and young adults (Crowley 2014, Sletten 2010). Tonight's bedtime is early enough for the sleep you need before your alarm, but never before that window opens. It also uses how long *you* usually take to fall asleep.
 
+### Trip mode
+The same model runs your body clock day by day on the destination's time. It uses a body-clock period of 24.2 hours, the human average (Czeisler 1999), which is why flying west is easier. The plan times light around your body's lowest temperature point, the standard jet lag approach (Eastman & Burgess 2009). Time zones come from each city's real zone for today's date, so daylight saving time counts. It is a model estimate, not tested on real travellers, and the app shows a common rule of thumb next to it. For trips 9 or more hours east, the model can't settle within two weeks, so the app says to use the rule of thumb.
+
 ### The AI
 Free open models (Google Gemma 4) through OpenRouter read logs too messy for the rule-based parser and write the coach note from the model's numbers. If the AI is unavailable, Twin falls back to its own reader and coach, so it never breaks.
 
 ### The stack
-Python and FastAPI on Vercel; plain HTML, CSS and JavaScript with hand-drawn SVG clocks and charts. 45 automated tests and a validation script anyone can rerun.
+Python and FastAPI on Vercel; plain HTML, CSS and JavaScript with hand-drawn SVG clocks and charts. 47 automated tests and a validation script anyone can rerun.
 
 ### Tried by real students
 Four students, me included, used Twin for about a week each. All four said it helped them sleep. This is a small, informal trial: it is what they told me, not a measured result, and it is not proof that Twin works for everyone.
