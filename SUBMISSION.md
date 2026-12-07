@@ -88,15 +88,16 @@ would change. Those answers are labelled as model estimates.
 [In your own words.]
 
 ## What's next
-- Test with real students and see whether Twin changes when they actually fall asleep.
+- A bigger, measured test with students: real fall-asleep times before and after, compared with a plain personal average on teen nights.
 - Validate on teen data. The open data I found was adult.
 - Let users report light from a phone sensor instead of estimating it.
 
 ## Intended impact
 Twin is free, needs no account or wearable, and runs on any phone. In real trials, earlier bedtimes plus morning
 light moved teens' body clocks about 0.6 hours earlier in two weeks (Crowley 2022). Twin turns that kind of plan
-into tonight's bedtime for your own week. Whether it changes students' sleep hasn't been tested yet; that's the
-next step.
+into tonight's bedtime for your own week. In a small informal trial, four students (me included) used Twin for
+about a week each, and all four said it helped them sleep. That is self-reported, not measured; a bigger, measured
+test is the next step.
 
 ## Privacy and safety
 For ages 13 and up, with a parent notice for under 18s. No accounts and no database. Your history stays in your

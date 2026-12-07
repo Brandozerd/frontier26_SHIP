@@ -28,6 +28,9 @@ Free open models (Google Gemma 4) through OpenRouter read logs too messy for the
 ### The stack
 Python and FastAPI on Vercel; plain HTML, CSS and JavaScript with hand-drawn SVG clocks and charts. 45 automated tests and a validation script anyone can rerun.
 
+### Tried by real students
+Four students, me included, used Twin for about a week each. All four said it helped them sleep. This is a small, informal trial: it is what they told me, not a measured result, and it is not proof that Twin works for everyone.
+
 ### Checked against real data
 I replayed 476 nights of open Fitbit data (Fitabase, Zenodo 53894). Twin predicted when people fell asleep to within 5.6 minutes on average. The raw model was 29.7 minutes off, and a plain "your own average" was 5.8. That's a tie, not a win, and the page says so. What the model adds is what an average can't do: where your body clock sits, and what morning light, a gentler bedtime or an exam on Thursday would change. Those answers are labelled as model estimates.
 
@@ -45,7 +48,7 @@ I replayed 476 nights of open Fitbit data (Fitabase, Zenodo 53894). Twin predict
 I learned how to bring open data into an AI project: I tested Twin's predictions against 476 nights of real Fitbit data, and connected free AI models to read messy sleep logs and explain the results. I also learned that testing on real data matters. My first idea looked smart but lost to a simple average, so I changed it.
 
 ## What's next for Twin (Wellness)
-- Test with real students: does Twin change when they actually fall asleep?
+- A bigger, measured test with students: log real fall-asleep times before and after, and compare against a plain personal average on teen nights.
 - Validate on teen data. The open data I found was adult.
 - Measure light with a phone sensor instead of estimating it.
 - Twin is a wellness tool, not medical advice. It's for ages 13+, with no accounts and no database; your history stays in your browser.

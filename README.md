@@ -37,8 +37,9 @@ Teen body clocks run late while school starts early, so "go to bed earlier" ofte
 
 Twin is free, needs no account or wearable, and runs on any phone. It turns one typed week into a bedtime that fits
 both your body clock and your alarm, and a seven night plan to move earlier. In real trials, earlier bedtimes plus
-morning light moved teens' body clocks about 0.6 hours earlier in two weeks (Crowley 2022). Twin itself has not yet
-been tested on whether it changes students' sleep; that is the next step.
+morning light moved teens' body clocks about 0.6 hours earlier in two weeks (Crowley 2022). In a small informal trial,
+four students (the author included) used Twin for about a week each and all four said it helped them sleep. That is
+self-reported, not measured; a bigger, measured test is the next step.
 
 ## How it works
 
