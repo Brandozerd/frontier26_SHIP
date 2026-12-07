@@ -338,3 +338,69 @@ button.cal__day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-a
 .globe__search .input { flex: 1; min-width: 0; }
 @media (max-width: 860px) { .trip__grid { grid-template-columns: minmax(0, 1fr); } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+
+/* ===== Revamp: night sky, glass panels, glow ===== */
+body {
+  background:
+    radial-gradient(1100px 620px at 78% -8%, var(--glow-sky), transparent 70%),
+    radial-gradient(900px 600px at -10% 18%, var(--glow-deep), transparent 70%),
+    radial-gradient(700px 420px at 60% 38%, var(--glow-accent), transparent 72%),
+    var(--color-paper);
+  background-attachment: fixed;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.7;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, var(--color-star), transparent 60%),
+    radial-gradient(1px 1px at 27% 72%, var(--color-star), transparent 60%),
+    radial-gradient(1.5px 1.5px at 44% 9%, var(--color-star), transparent 60%),
+    radial-gradient(1px 1px at 63% 54%, var(--color-star), transparent 60%),
+    radial-gradient(1px 1px at 81% 27%, var(--color-star), transparent 60%),
+    radial-gradient(1.5px 1.5px at 91% 81%, var(--color-star), transparent 60%),
+    radial-gradient(1px 1px at 7% 88%, var(--color-star), transparent 60%),
+    radial-gradient(1px 1px at 52% 93%, var(--color-star), transparent 60%);
+  background-size: 640px 640px;
+}
+main, .foot { position: relative; z-index: var(--z-base); }
+
+.bar { position: sticky; top: 0; z-index: var(--z-sticky-nav); background: oklch(13.5% 0.012 235 / 0.6); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom-color: var(--color-panel-edge); }
+
+h1 { font-size: clamp(2.4rem, 4vw, 3.4rem); font-weight: 300; letter-spacing: var(--tracking-display); max-width: 17ch; }
+.answer__bed { font-size: clamp(3rem, 6.4vw, 5.2rem); }
+.glow-text { background: linear-gradient(100deg, var(--color-accent-hi), var(--color-accent) 45%, var(--point-hi)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { font-size: var(--text-lg); }
+
+.input { background: var(--color-panel); border-color: var(--color-panel-edge); border-radius: 12px; }
+.input--area { border-radius: 16px; }
+.btn { box-shadow: 0 0 0 0 var(--glow-accent), 0 10px 30px -12px var(--color-accent); transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-short) var(--ease-out); }
+@media (hover: hover) { .btn:hover { box-shadow: 0 0 0 6px var(--glow-accent), 0 14px 36px -12px var(--color-accent); } }
+
+/* Hero clock sits in a glowing glass panel */
+.dial { position: relative; background: radial-gradient(circle at 50% 42%, var(--glow-accent), transparent 62%), var(--color-panel); border: var(--rule-hair) solid var(--color-panel-edge); border-radius: var(--radius-panel); box-shadow: var(--shadow-card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.dial .tonight-arc { filter: drop-shadow(0 0 6px var(--color-accent)); }
+.dial .center-fig, .dial .center-label { paint-order: stroke; stroke: var(--color-paper-2); stroke-width: 10px; stroke-linejoin: round; }
+.dial .center-label { stroke-width: 6px; }
+
+/* Result sections become panels */
+.results > .answer, .results > .stats, .results > section, .results > .split, .how {
+  background: linear-gradient(180deg, var(--color-panel-hi), var(--color-panel));
+  border: var(--rule-hair) solid var(--color-panel-edge); border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card); padding: var(--space-xl); margin-top: var(--space-lg);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.results > .stats { padding-block: var(--space-lg); }
+.results > section, .how { border-top: var(--rule-hair) solid var(--color-panel-edge); padding-top: var(--space-xl); }
+.how { margin-block: var(--space-xl); }
+.answer { position: relative; overflow: hidden; }
+.answer::after { content: ""; position: absolute; inset: auto -10% -60% 30%; height: 120%; background: radial-gradient(closest-side, var(--glow-accent), transparent); pointer-events: none; }
+.answer__bed .num { color: var(--color-accent); text-shadow: 0 0 32px var(--glow-accent); }
+.stat--plan dd { text-shadow: 0 0 24px var(--glow-accent); }
+.globe canvas { filter: drop-shadow(0 0 40px var(--glow-sky)); }
+
+@media (max-width: 860px) {
+  .results > .answer, .results > .stats, .results > section, .results > .split, .how { padding: var(--space-lg); border-radius: 16px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bar, .dial, .results > .answer, .results > .stats, .results > section, .how { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--color-paper-2); }
+}

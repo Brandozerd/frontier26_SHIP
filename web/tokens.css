@@ -16,6 +16,9 @@
   --color-slot: oklch(21% 0.016 235);
   --font-display: "Geologica", ui-sans-serif, system-ui, sans-serif; --font-body: "Geologica", ui-sans-serif, system-ui, sans-serif;
   --radius-card: 4px; --radius-pill: 999px; --rule-hair: 1px; --tick: 10px;
-  --shadow-card: none;
+  --shadow-card: 0 1px 0 oklch(100% 0 0 / 0.04) inset, 0 24px 60px -30px oklch(0% 0 0 / 0.8);
+  --glow-accent: oklch(89% 0.19 126 / 0.13); --glow-sky: oklch(42% 0.09 240 / 0.38); --glow-deep: oklch(30% 0.07 250 / 0.5);
+  --color-panel: oklch(17% 0.016 238 / 0.66); --color-panel-hi: oklch(21% 0.02 238 / 0.7); --color-panel-edge: oklch(42% 0.025 235 / 0.38);
+  --color-star: oklch(92% 0.02 230 / 0.55); --radius-panel: 22px;
   --tracking-display: -0.035em; --display-weight: 300;
 }
