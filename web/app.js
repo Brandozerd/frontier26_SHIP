@@ -954,11 +954,15 @@ $("trip-form").addEventListener("submit", async (e) => {
     $("trip-straight").innerHTML = `${show(x.days_straight)}<span class="u"> days</span>`;
     $("trip-prep").innerHTML = `${show(x.days_prepped)}<span class="u"> days</span>`;
     const h = Math.abs(x.shift_h);
-    $("trip-straight-note").textContent = `${name} is ${h} hour${h === 1 ? "" : "s"} ${x.direction}. Days until your body clock is within an hour of local time.`;
-    $("trip-prep-note").textContent = x.direction === "east"
+    $("trip-straight-note").textContent = `${name} is ${h} hour${h === 1 ? "" : "s"} ${x.direction}. Days until your body clock is within an hour of local time, with ordinary light.`;
+    const before = x.direction === "east"
       ? `For ${dayWord(x.prep_days)} before you fly, go to bed and get up an hour earlier each day, with outside light right after waking.`
       : `For ${dayWord(x.prep_days)} before you fly, go to bed and get up an hour later each day, with bright light in the evening.`;
-    $("trip-help").textContent = `Model estimate, not tested on real travellers. A common rule of thumb is about ${dayWord(x.rule_of_thumb_days)} for this trip. Ignores daylight saving time.`;
+    const seek = x.light_seek_from, avoid = x.light_avoid_from;
+    const there = seek == null ? "" : ` When you land, get outside light from ${clock(seek)} to ${clock((seek + 3) % 24)} local time and keep it dim from ${clock(avoid)} to ${clock((avoid + 3) % 24)} (dim lights, sunglasses if you are outside). The best hours move about an hour a day as you adjust.`;
+    $("trip-prep-note").textContent = before + there;
+    const stuck = x.days_prepped == null ? ` The model can't settle a trip this far east within ${x.max_days} days, so go by the rule of thumb.` : "";
+    $("trip-help").textContent = `Model estimate, not tested on real travellers. A common rule of thumb is about ${dayWord(x.rule_of_thumb_days)} for this trip.${stuck} Ignores daylight saving time.`;
   } catch { out.hidden = true; }
   finally { go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Plan the trip"; }
 });

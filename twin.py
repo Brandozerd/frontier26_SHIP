@@ -380,20 +380,35 @@ if __name__ == "__main__":
 
 
 TRIP_STEP = 1.0  # hours per prep day: the usual travel advice shifts sleep about an hour a day before you go
+TRIP_TAU = 24.2  # hours: the average human body clock runs a little long (Czeisler 1999: 24.18 h), which is why
+# flying west is easier. The rest of Twin keeps 24.0, the period it was checked with.
 
 
 def _off(a, b):
     return ((a - b + 12) % 24) - 12
 
 
+def _bright(w):
+    return lambda x: engine.MORNING_OUT_LUX if 0 <= (x % 24 - w) % 24 < 1 else engine.awake_lux(x % 24)
+
+
+def _dusk(b):
+    return lambda x: engine.MORNING_OUT_LUX if 0 < (b - x % 24) % 24 <= 2 else engine.awake_lux(x % 24)
+
+
 def trip(m, state, t_end, pairs, shift, prep_days=3, max_days=14):
-    """Jet lag: you fly `shift` hours east (+) or west (-) and then sleep at your usual clock times there.
-    Model estimate of how many days until your melatonin onset sits within an hour of local time, going
-    straight vs shifting sleep TRIP_STEP hours a day for `prep_days` days before you go, with morning light
-    (east) or evening light (west). Untested on real travellers."""
+    """Jet lag: you fly `shift` hours east (+) or west (-) and sleep at your usual clock times there.
+    Model estimate of days until melatonin onset sits within an hour of local time:
+    - straight: fly, live on local time with ordinary light;
+    - plan: up to `prep_days` of shifting sleep an hour a day before you go (morning light east, evening light
+      west), then on arrival bright light in the 3 hours on the helpful side of your body-temperature low and dim
+      light in the 3 hours on the other side (the standard jet lag light plan, e.g. Eastman & Burgess 2009).
+    Untested on real travellers."""
     shift = max(-12.0, min(12.0, float(shift)))
     if abs(shift) < 1:
         return None
+    m = copy.deepcopy(m)
+    m.tauc = TRIP_TAU
     week = pairs[-7:]
     bed = (sum(engine.evening(b) for b, _ in week) / len(week)) % 24
     wake = sum(w for _, w in week) / len(week)
@@ -401,28 +416,42 @@ def trip(m, state, t_end, pairs, shift, prep_days=3, max_days=14):
     home = engine.dlmo_hours(None, tr0)
     if not home:
         return None
-    target = (home[-1] - shift) % 24  # same local clock time, written in home hours
+    target = (home[-1] - shift) % 24  # the same local clock time, written in home hours
     east = shift > 0
+    steps = min(prep_days, int(abs(shift) / TRIP_STEP))
+    first = {}
 
-    def go(prep):
-        m2, s, t = copy.deepcopy(m), state.copy(), t_end
-        steps = min(prep, int(abs(shift) / TRIP_STEP))
-        for k in range(1, steps + 1):
+    def go(plan):
+        m2, s, t, dl = copy.deepcopy(m), state.copy(), t_end, home[-1]
+        for k in range(1, (steps if plan else 0) + 1):
             d = -k * TRIP_STEP if east else k * TRIP_STEP
             b, w = (bed + d) % 24, (wake + d) % 24
-            light = (lambda w_: lambda x: engine.MORNING_OUT_LUX if 0 <= (x % 24 - w_) % 24 < 1 else engine.awake_lux(x % 24))(w) if east \
-                else (lambda b_: lambda x: engine.MORNING_OUT_LUX if 0 < (b_ - x % 24) % 24 <= 2 else engine.awake_lux(x % 24))(b)
-            s, t, _ = engine.run_days(m2, s, t, [(b, w)], light)
-        local = lambda x: engine.awake_lux((x + shift) % 24)
+            s, t, tr = engine.run_days(m2, s, t, [(b, w)], _bright(w) if east else _dusk(b))
+            q = engine.dlmo_hours(None, tr)
+            dl = q[-1] if q else dl
         lb, lw = (bed - shift) % 24, (wake - shift) % 24
         for day in range(1, max_days + 1):
-            s, t, tr = engine.run_days(m2, s, t, [(lb, lw)], local)
-            d = engine.dlmo_hours(None, tr)
-            if d and abs(_off(d[-1], target)) <= 1.0:
+            low = (dl + engine.CBT_TO_DLMO) % 24  # body-temperature low, home hours
+
+            def light(x, low=low):
+                base = engine.awake_lux((x + shift) % 24)
+                if not plan:
+                    return base
+                after = _off(x % 24, low)  # hours after the low
+                good, bad = (0 <= after < 3, -3 <= after < 0) if east else (-3 <= after < 0, 0 <= after < 3)
+                return engine.MORNING_OUT_LUX if good else min(base, DIM_LUX) if bad else base
+            if plan and day == 1:
+                start = (low + (0 if east else -3) + shift) % 24
+                first.update(seek=round(float(start), 2), avoid=round(float((start + (-3 if east else 3)) % 24), 2))
+            s, t, tr = engine.run_days(m2, s, t, [(lb, lw)], light)
+            q = engine.dlmo_hours(None, tr)
+            dl = q[-1] if q else dl
+            if q and abs(_off(dl, target)) <= 1.0:
                 return day
         return None
 
-    straight, prepped = go(0), go(prep_days)
-    return {"shift_h": shift, "direction": "east" if east else "west", "prep_days": min(prep_days, int(abs(shift) / TRIP_STEP)),
-            "days_straight": straight, "days_prepped": prepped, "max_days": max_days,
+    straight, planned = go(False), go(True)
+    return {"shift_h": shift, "direction": "east" if east else "west", "prep_days": steps,
+            "days_straight": straight, "days_prepped": planned, "max_days": max_days,
+            "light_seek_from": first.get("seek"), "light_avoid_from": first.get("avoid"),
             "rule_of_thumb_days": round(abs(shift) / (1.0 if east else 1.5))}
