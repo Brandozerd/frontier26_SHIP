@@ -203,33 +203,37 @@
         </div>
       </section>
 
-      <section class="exam" aria-labelledby="trip-title">
+      <section class="trip" aria-labelledby="trip-title">
         <div class="reset__head">
           <h2 id="trip-title">Trip mode</h2>
-          <p class="lead">Flying to a hackathon or home for break? Pick where you&rsquo;re going. Twin estimates how many days your body clock needs to catch up, and how much a few days of shifting sleep before you leave would help.</p>
+          <p class="lead">Flying to a hackathon or home for break? Search where you&rsquo;re going, or tap a city on the globe. Twin estimates how many days your body clock needs, and when to get light once you land.</p>
         </div>
-        <form class="exam__form" id="trip-form">
-          <div class="field">
-            <label for="trip-city">Going to</label>
-            <input id="trip-city" class="input" list="trip-cities" placeholder="Search a city" autocomplete="off" required>
-            <datalist id="trip-cities"></datalist>
+        <div class="trip__grid">
+          <div class="globe">
+            <form class="globe__search" id="trip-form" role="search">
+              <label class="sr-only" for="trip-city">Going to</label>
+              <input id="trip-city" class="input" list="trip-cities" placeholder="Search a city" autocomplete="off" required>
+              <datalist id="trip-cities"></datalist>
+              <button class="btn" type="submit" id="trip-go">Plan the trip</button>
+            </form>
+            <canvas id="globe" width="520" height="520" role="img" aria-label="Globe showing your home and your destination. Drag to turn it."></canvas>
+            <p class="help" id="trip-from"></p>
           </div>
-          <button class="btn" type="submit" id="trip-go">Plan the trip</button>
-        </form>
-        <div class="exam__out" id="trip-out" hidden aria-live="polite">
-          <dl class="stats stats--2">
-            <div class="stat">
-              <dt>Fly and just live on local time</dt>
-              <dd class="num" id="trip-straight"></dd>
-              <p class="stat__note" id="trip-straight-note"></p>
-            </div>
-            <div class="stat stat--plan">
-              <dt>Shift before you go</dt>
-              <dd class="num" id="trip-prep"></dd>
-              <p class="stat__note" id="trip-prep-note"></p>
-            </div>
-          </dl>
-          <p class="help" id="trip-help"></p>
+          <div class="exam__out" id="trip-out" hidden aria-live="polite">
+            <dl class="stats stats--2">
+              <div class="stat">
+                <dt>Just fly</dt>
+                <dd class="num" id="trip-straight"></dd>
+                <p class="stat__note" id="trip-straight-note"></p>
+              </div>
+              <div class="stat stat--plan">
+                <dt>With the plan</dt>
+                <dd class="num" id="trip-prep"></dd>
+                <p class="stat__note" id="trip-prep-note"></p>
+              </div>
+            </dl>
+            <p class="help" id="trip-help"></p>
+          </div>
         </div>
       </section>
 
@@ -340,6 +344,9 @@
   </footer>
 
   <noscript><p class="container">Twin needs JavaScript to build your clock.</p></noscript>
+  <script src="/vendor/d3-array.min.js" defer></script>
+  <script src="/vendor/d3-geo.min.js" defer></script>
+  <script src="/vendor/topojson-client.min.js" defer></script>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

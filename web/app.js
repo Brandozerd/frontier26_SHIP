@@ -927,42 +927,181 @@ $("sample").addEventListener("click", async () => {
 drawEmpty();
 start();
 
-/* Trip mode: a city's standard UTC offset minus yours gives the hours you fly east (+) or west (-) */
-const TRIP_TZ = { "Honolulu": -10, "Anchorage": -9, "Los Angeles": -8, "San Francisco": -8, "Seattle": -8, "Vancouver": -8, "Denver": -7, "Phoenix": -7,
-  "Chicago": -6, "Austin": -6, "Mexico City": -6, "New York": -5, "Boston": -5, "Toronto": -5, "Atlanta": -5, "Miami": -5, "Bogotá": -5,
-  "São Paulo": -3, "Buenos Aires": -3, "Azores": -1, "London": 0, "Lisbon": 0, "Dublin": 0, "Paris": 1, "Berlin": 1, "Madrid": 1, "Amsterdam": 1,
-  "Lagos": 1, "Istanbul": 3, "Cairo": 2, "Nairobi": 3, "Dubai": 4, "Karachi": 5, "Mumbai": 5.5, "Bengaluru": 5.5, "Dhaka": 6, "Bangkok": 7,
-  "Jakarta": 7, "Singapore": 8, "Hong Kong": 8, "Beijing": 8, "Taipei": 8, "Manila": 8, "Seoul": 9, "Tokyo": 9, "Sydney": 10, "Auckland": 12 };
-$("trip-cities").replaceChildren(...Object.keys(TRIP_TZ).map((c) => Object.assign(document.createElement("option"), { value: c })));
+/* Trip mode: a 3D globe (d3-geo orthographic on a canvas) with a city search. Offsets come from each city's
+   IANA time zone at today's date, so daylight saving time is included. */
+const TRIP_CITIES = [
+  ["Honolulu", 21.31, -157.86, "Pacific/Honolulu"], ["Anchorage", 61.22, -149.9, "America/Anchorage"],
+  ["Los Angeles", 34.05, -118.24, "America/Los_Angeles"], ["San Francisco", 37.77, -122.42, "America/Los_Angeles"],
+  ["Seattle", 47.61, -122.33, "America/Los_Angeles"], ["Vancouver", 49.28, -123.12, "America/Vancouver"],
+  ["Denver", 39.74, -104.99, "America/Denver"], ["Phoenix", 33.45, -112.07, "America/Phoenix"],
+  ["Chicago", 41.88, -87.63, "America/Chicago"], ["Austin", 30.27, -97.74, "America/Chicago"],
+  ["Nashville", 36.16, -86.78, "America/Chicago"], ["Mexico City", 19.43, -99.13, "America/Mexico_City"],
+  ["New York", 40.71, -74.01, "America/New_York"], ["Boston", 42.36, -71.06, "America/New_York"],
+  ["Philadelphia", 39.95, -75.17, "America/New_York"], ["Atlanta", 33.75, -84.39, "America/New_York"],
+  ["Miami", 25.76, -80.19, "America/New_York"], ["Toronto", 43.65, -79.38, "America/Toronto"],
+  ["Montreal", 45.5, -73.57, "America/Toronto"], ["Bogotá", 4.71, -74.07, "America/Bogota"],
+  ["Lima", -12.05, -77.04, "America/Lima"], ["São Paulo", -23.55, -46.63, "America/Sao_Paulo"],
+  ["Buenos Aires", -34.6, -58.38, "America/Argentina/Buenos_Aires"], ["Azores", 37.74, -25.67, "Atlantic/Azores"],
+  ["Reykjavík", 64.15, -21.94, "Atlantic/Reykjavik"], ["London", 51.51, -0.13, "Europe/London"],
+  ["Dublin", 53.35, -6.26, "Europe/Dublin"], ["Lisbon", 38.72, -9.14, "Europe/Lisbon"],
+  ["Paris", 48.86, 2.35, "Europe/Paris"], ["Amsterdam", 52.37, 4.9, "Europe/Amsterdam"],
+  ["Berlin", 52.52, 13.4, "Europe/Berlin"], ["Madrid", 40.42, -3.7, "Europe/Madrid"],
+  ["Rome", 41.9, 12.5, "Europe/Rome"], ["Zurich", 47.38, 8.54, "Europe/Zurich"],
+  ["Stockholm", 59.33, 18.07, "Europe/Stockholm"], ["Warsaw", 52.23, 21.01, "Europe/Warsaw"],
+  ["Athens", 37.98, 23.73, "Europe/Athens"], ["Istanbul", 41.01, 28.98, "Europe/Istanbul"],
+  ["Cairo", 30.04, 31.24, "Africa/Cairo"], ["Lagos", 6.52, 3.38, "Africa/Lagos"],
+  ["Nairobi", -1.29, 36.82, "Africa/Nairobi"], ["Cape Town", -33.92, 18.42, "Africa/Johannesburg"],
+  ["Tel Aviv", 32.09, 34.78, "Asia/Jerusalem"], ["Riyadh", 24.71, 46.68, "Asia/Riyadh"],
+  ["Dubai", 25.2, 55.27, "Asia/Dubai"], ["Karachi", 24.86, 67.0, "Asia/Karachi"],
+  ["Mumbai", 19.08, 72.88, "Asia/Kolkata"], ["Delhi", 28.61, 77.21, "Asia/Kolkata"],
+  ["Bengaluru", 12.97, 77.59, "Asia/Kolkata"], ["Chennai", 13.08, 80.27, "Asia/Kolkata"],
+  ["Dhaka", 23.81, 90.41, "Asia/Dhaka"], ["Bangkok", 13.76, 100.5, "Asia/Bangkok"],
+  ["Ho Chi Minh City", 10.82, 106.63, "Asia/Ho_Chi_Minh"], ["Jakarta", -6.21, 106.85, "Asia/Jakarta"],
+  ["Kuala Lumpur", 3.14, 101.69, "Asia/Kuala_Lumpur"], ["Singapore", 1.35, 103.82, "Asia/Singapore"],
+  ["Hong Kong", 22.32, 114.17, "Asia/Hong_Kong"], ["Shenzhen", 22.54, 114.06, "Asia/Shanghai"],
+  ["Shanghai", 31.23, 121.47, "Asia/Shanghai"], ["Beijing", 39.9, 116.41, "Asia/Shanghai"],
+  ["Taipei", 25.03, 121.57, "Asia/Taipei"], ["Manila", 14.6, 120.98, "Asia/Manila"],
+  ["Seoul", 37.57, 126.98, "Asia/Seoul"], ["Tokyo", 35.68, 139.69, "Asia/Tokyo"],
+  ["Perth", -31.95, 115.86, "Australia/Perth"], ["Sydney", -33.87, 151.21, "Australia/Sydney"],
+  ["Melbourne", -37.81, 144.96, "Australia/Melbourne"], ["Auckland", -36.85, 174.76, "Pacific/Auckland"],
+].map(([name, lat, lon, tz]) => ({ name, lat, lon, tz }));
+
+function tzOffset(tz, when = new Date()) {
+  try {
+    const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortOffset" }).formatToParts(when)
+      .find((p) => p.type === "timeZoneName").value;  // "GMT", "GMT+9", "GMT-5:30"
+    const m = s.match(/GMT([+-])(\d+)(?::(\d+))?/);
+    return m ? (m[1] === "-" ? -1 : 1) * (+m[2] + (+(m[3] || 0)) / 60) : 0;
+  } catch { return null; }
+}
+
+const myTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const myOffset = -new Date().getTimezoneOffset() / 60;
+const tripHome = TRIP_CITIES.find((c) => c.tz === myTz)
+  || TRIP_CITIES.reduce((a, b) => Math.abs(tzOffset(b.tz) - myOffset) < Math.abs(tzOffset(a.tz) - myOffset) ? b : a);
+let tripDest = null;
+$("trip-cities").replaceChildren(...TRIP_CITIES.map((c) => Object.assign(document.createElement("option"), { value: c.name })));
+$("trip-from").textContent = `From your time zone (${myTz.replace(/_/g, " ")}). Drag the globe to turn it.`;
+
+const globe = { rot: [-tripHome.lon, -tripHome.lat * 0.6], land: null, ready: false };
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function drawGlobe() {
+  const canvas = $("globe");
+  if (!globe.ready || !canvas) return;
+  const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
+  const ctx = canvas.getContext("2d"), dpr = window.devicePixelRatio || 1, size = canvas.clientWidth || 520;
+  if (canvas.width !== Math.round(size * dpr)) { canvas.width = canvas.height = Math.round(size * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+  const proj = d3.geoOrthographic().scale(size / 2 - 8).translate([size / 2, size / 2]).rotate(globe.rot).clipAngle(90);
+  const path = d3.geoPath(proj, ctx);
+  ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = v("--color-paper-2"); ctx.fill();
+  ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = v("--color-rule"); ctx.lineWidth = 0.6; ctx.stroke();
+  ctx.beginPath(); path(globe.land); ctx.fillStyle = v("--color-paper-3"); ctx.fill(); ctx.strokeStyle = v("--point-lo"); ctx.lineWidth = 0.7; ctx.stroke();
+  ctx.beginPath(); path({ type: "Sphere" }); ctx.strokeStyle = v("--color-rule-2"); ctx.lineWidth = 1; ctx.stroke();
+  const center = [-globe.rot[0], -globe.rot[1]];
+  const dot = (c, r, color) => {
+    if (d3.geoDistance([c.lon, c.lat], center) > Math.PI / 2) return;
+    const [x, y] = proj([c.lon, c.lat]);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fillStyle = color; ctx.fill();
+  };
+  TRIP_CITIES.forEach((c) => dot(c, 2, v("--color-muted")));
+  if (tripDest) {
+    ctx.beginPath(); path({ type: "LineString", coordinates: [[tripHome.lon, tripHome.lat], [tripDest.lon, tripDest.lat]] });
+    ctx.strokeStyle = v("--color-accent"); ctx.lineWidth = 2; ctx.stroke();
+    dot(tripDest, 5, v("--color-accent"));
+  }
+  dot(tripHome, 5, v("--color-ink"));
+  ctx.font = `13px ${v("--font-body")}`;
+  for (const [c, color] of [[tripHome, v("--color-ink")], [tripDest, v("--color-accent")]]) {
+    if (!c || d3.geoDistance([c.lon, c.lat], center) > Math.PI / 2) continue;
+    const [x, y] = proj([c.lon, c.lat]);
+    const label = c === tripHome ? `${c.name} (you)` : c.name, right = x + 8 + ctx.measureText(label).width > size - 4;
+    ctx.textAlign = right ? "right" : "left"; ctx.fillStyle = color; ctx.fillText(label, right ? x - 8 : x + 8, y - 8);
+  }
+  globe.proj = proj;
+}
+
+function spinTo(target) {
+  const from = globe.rot.slice(), d = ((target[0] - from[0] + 540) % 360) - 180;
+  if (reduceMotion) { globe.rot = [from[0] + d, target[1]]; drawGlobe(); return; }
+  const t0 = performance.now(), dur = 1100;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    globe.rot = [from[0] + d * e, from[1] + (target[1] - from[1]) * e];
+    drawGlobe();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function initGlobe() {
+  if (!window.d3 || !window.topojson) return;
+  fetch("/vendor/land-110m.json").then((r) => r.json()).then((world) => {
+    globe.land = topojson.feature(world, world.objects.land);
+    globe.ready = true;
+    drawGlobe();
+  }).catch(() => {});
+  const canvas = $("globe");
+  let drag = null;
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, rot: globe.rot.slice(), moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    globe.rot = [drag.rot[0] + dx * 0.35, Math.max(-80, Math.min(80, drag.rot[1] - dy * 0.35))];
+    drawGlobe();
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    const was = drag; drag = null;
+    if (!was || was.moved || !globe.proj) return;
+    const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    const center = [-globe.rot[0], -globe.rot[1]];
+    const hit = TRIP_CITIES.filter((c) => d3.geoDistance([c.lon, c.lat], center) <= Math.PI / 2)
+      .map((c) => { const [cx, cy] = globe.proj([c.lon, c.lat]); return { c, d: Math.hypot(cx - x, cy - y) }; })
+      .sort((a, b) => a.d - b.d)[0];
+    if (hit && hit.d < 14) { $("trip-city").value = hit.c.name; $("trip-form").requestSubmit(); }
+  });
+  addEventListener("resize", drawGlobe);
+}
+if (document.readyState === "complete") initGlobe(); else addEventListener("load", initGlobe);
+
 const dayWord = (n) => `${n} day${n === 1 ? "" : "s"}`;
 $("trip-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!lastBody) return;
-  const name = Object.keys(TRIP_TZ).find((c) => c.toLowerCase() === $("trip-city").value.trim().toLowerCase());
+  const q = $("trip-city").value.trim().toLowerCase();
+  const dest = TRIP_CITIES.find((c) => c.name.toLowerCase() === q) || TRIP_CITIES.find((c) => c.name.toLowerCase().startsWith(q));
   const out = $("trip-out"), go = $("trip-go");
-  if (!name) { out.hidden = false; $("trip-help").textContent = "Pick a city from the list."; return; }
-  const mine = -new Date().getTimezoneOffset() / 60;
-  const raw = Math.round((TRIP_TZ[name] - mine) * 2) / 2, shift = ((raw + 12) % 24 + 24) % 24 - 12; // the shorter way round the clock
+  if (!dest) { out.hidden = false; $("trip-help").textContent = "Pick a city from the list."; return; }
+  $("trip-city").value = dest.name;
+  tripDest = dest;
+  const mid = d3.geoInterpolate([tripHome.lon, tripHome.lat], [dest.lon, dest.lat])(0.5);
+  if (globe.ready) spinTo([-mid[0], -mid[1] * 0.6]);
+  if (!lastBody) { out.hidden = false; $("trip-help").textContent = "Build your twin first, so Twin knows your sleep."; return; }
+  const raw = tzOffset(dest.tz) - myOffset, shift = Math.round((((raw + 12) % 24 + 24) % 24 - 12) * 2) / 2;
   go.disabled = true; go.setAttribute("aria-busy", "true"); go.textContent = "Planning…";
   try {
     const [res, data] = await post("/api/twin", { ...lastBody, exam_day: undefined, exam_at: undefined, trip_shift: shift });
     const x = res.ok && data.trip;
     out.hidden = false;
-    if (!x) { $("trip-straight").textContent = "0"; $("trip-prep").textContent = "0"; $("trip-straight-note").textContent = ""; $("trip-prep-note").textContent = "";
-      $("trip-help").textContent = `${name} is within an hour of your time zone. No jet lag to plan for.`; return; }
+    if (!x) {
+      $("trip-straight").textContent = "0"; $("trip-prep").textContent = "0";
+      $("trip-straight-note").textContent = ""; $("trip-prep-note").textContent = "";
+      $("trip-help").textContent = `${dest.name} is within an hour of your time zone today. No jet lag to plan for.`; return;
+    }
     const show = (v) => v == null ? `${x.max_days}+` : String(v);
     $("trip-straight").innerHTML = `${show(x.days_straight)}<span class="u"> days</span>`;
     $("trip-prep").innerHTML = `${show(x.days_prepped)}<span class="u"> days</span>`;
     const h = Math.abs(x.shift_h);
-    $("trip-straight-note").textContent = `${name} is ${h} hour${h === 1 ? "" : "s"} ${x.direction}. Days until your body clock is within an hour of local time, with ordinary light.`;
+    $("trip-straight-note").textContent = `${dest.name} is ${h} hour${h === 1 ? "" : "s"} ${x.direction} of you today. Days until your body clock is within an hour of local time, with ordinary light.`;
     const before = x.direction === "east"
       ? `For ${dayWord(x.prep_days)} before you fly, go to bed and get up an hour earlier each day, with outside light right after waking.`
       : `For ${dayWord(x.prep_days)} before you fly, go to bed and get up an hour later each day, with bright light in the evening.`;
     const seek = x.light_seek_from, avoid = x.light_avoid_from;
-    const there = seek == null ? "" : ` When you land, get outside light from ${clock(seek)} to ${clock((seek + 3) % 24)} local time and keep it dim from ${clock(avoid)} to ${clock((avoid + 3) % 24)} (dim lights, sunglasses if you are outside). The best hours move about an hour a day as you adjust.`;
+    const there = seek == null ? "" : ` When you land, get outside light from ${clock(seek)} to ${clock((seek + 3) % 24)} local time and keep it dim from ${clock(avoid)} to ${clock((avoid + 3) % 24)}. The best hours move about an hour a day as you adjust.`;
     $("trip-prep-note").textContent = before + there;
     const stuck = x.days_prepped == null ? ` The model can't settle a trip this far east within ${x.max_days} days, so go by the rule of thumb.` : "";
-    $("trip-help").textContent = `Model estimate, not tested on real travellers. A common rule of thumb is about ${dayWord(x.rule_of_thumb_days)} for this trip.${stuck} Ignores daylight saving time.`;
+    $("trip-help").textContent = `Model estimate, not tested on real travellers. A common rule of thumb is about ${dayWord(x.rule_of_thumb_days)} for this trip.${stuck}`;
   } catch { out.hidden = true; }
   finally { go.disabled = false; go.removeAttribute("aria-busy"); go.textContent = "Plan the trip"; }
 });

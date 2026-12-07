@@ -1,0 +1,1 @@
+d3-array, d3-geo, topojson-client: ISC licence (Mike Bostock). land-110m.json: world-atlas (ISC), from Natural Earth (public domain).
