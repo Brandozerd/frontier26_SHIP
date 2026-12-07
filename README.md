@@ -27,16 +27,32 @@ moves with your schedule. After a late weekend, an early bedtime can fall before
 your body's low point feels rough even after a full night. Sleep apps track what happened. Twin models *why*,
 and what happens if you change it tonight.
 
+## Who it's for, and the impact it could have
+
+About three in four US high schoolers sleep less than 8 hours on school nights. In 2025 only about 1 in 4 got
+8 or more, with no change since 2023 ([CDC YRBS](https://www.cdc.gov/yrbs/youth-health-in-focus/sleep.html)), and
+in 2021 state rates of short sleep ran from 71% to 84%
+([CDC FastStats](https://www.cdc.gov/sleep/data-research/facts-stats/high-school-students-sleep-facts-and-stats.html)).
+Teen body clocks run late while school starts early, so "go to bed earlier" often fails.
+
+Twin is free, needs no account or wearable, and runs on any phone. It turns one typed week into a bedtime that fits
+both your body clock and your alarm, and a seven night plan to move earlier. In real trials, earlier bedtimes plus
+morning light moved teens' body clocks about 0.6 hours earlier in two weeks (Crowley 2022). Twin itself has not yet
+been tested on whether it changes students' sleep; that is the next step.
+
 ## How it works
 
 1. **Parse.** `twin.py` reads free-text logs: days, 12 or 24 hour times, "midnight", "same as monday",
-   bedtimes without am/pm (a bedtime of "11" means 11 pm, "12:30" means after midnight).
+   bedtimes without am/pm (a bedtime of "11" means 11 pm, "12:30" means after midnight). If a log is too messy
+   for those rules ("up till one-ish, slept in till half ten"), an open AI model reads it and Twin shows what it
+   read, so you can check it before trusting the answer.
 2. **Simulate.** `engine.py` runs the Skeldon et al. (2023) model of the circadian clock and sleep pressure,
    from the open-source [`circadian`](https://github.com/Arcascope/circadian) package. It burns in two weeks of
    your average schedule, then replays your logged nights hour by hour, with sleep forced to match your log.
 3. **Find the window.** The model's melatonin onset plus the 2 hour gap measured in teens and young adults gives
    your sleep window. Tonight's bedtime is the one that gets your sleep before the alarm without starting before it.
-4. **Explain.** A coach turns the numbers into a few plain sentences.
+4. **Explain.** An open AI model turns the twin's numbers into a short plain-English note, told to use only the
+   model's numbers. Without it, a rule-based coach writes the note.
 
 The model was calibrated so a regular 11 pm to 7 am sleeper falls asleep before midnight; the stock settings put
 sleep about two hours late, which would have told students to stay up later.
@@ -49,21 +65,22 @@ Hosted free on Vercel. Tests: `python -m pytest tests`.
 - **Light is estimated, not measured.** Twin assumes bright days and dim evenings. *Fix:* the morning check-in asks
   whether you got outside within an hour of waking, and that light goes into the model for that day.
 - **A textbook model is not your body.** *Fix:* when you say when you actually fell asleep, Twin learns how long
-  you usually take and starts from that, adding only the model's extra delay for going to bed earlier than usual.
-  It also shows how far its guesses were off.
+  you usually take (the median of your check-ins) and predicts from that. It also shows how far its guesses were off.
 - **A plan can ask for the impossible.** Bedtime = alarm minus the sleep you need is often earlier than your body
   is ready. *Fix:* the seven night reset moves bedtime 15 minutes a night at most, and never before that night's
   sleep window (about 2 hours after melatonin onset, which the model moves with the light you get). If that doesn't
   reach your goal in a week, it says so and stops short instead of pretending.
 - **Typed logs have no dates.** Twin dates them ending last night and says which dates it used; any night can be
   removed from the calendar.
-- **Nights live in one browser.** Nothing leaves your device. *Fix:* save a backup file and restore it elsewhere.
+- **Nights live in one browser.** Twin keeps no copy on its server. *Fix:* save a backup file and restore it elsewhere.
 - **One week is not much.** Confidence is shown as low under ten nights.
 - **Privacy and age.** Twin is for ages 13 and up; building your own twin asks you to confirm that, and that a
   parent or guardian knows if you're under 18. Your log is sent to Twin's server to run the model and is not kept:
   no accounts, no database, no logging of request bodies (Vercel records that a request happened, not its content).
   History and check-ins stay in your browser. A friend link carries the week after the `#` in the URL, which
-  browsers do not send to servers. Twin stops opening it after 7 days, but the week is encoded in the link itself (not encrypted), so anyone who keeps it could still decode it. The page has a Privacy section.
+  browsers do not send to servers. When the AI is on, the twin's numbers go to a free AI model through OpenRouter to
+  write the coach note, and a typed log goes there only if Twin's own reader can't parse it; free models may keep
+  what they receive, and the Privacy section says so. Twin stops opening it after 7 days, but the week is encoded in the link itself (not encrypted), so anyone who keeps it could still decode it. The page has a Privacy section.
 - Twin is a wellness tool, not medical advice.
 
 ## Checked against research and real data
@@ -111,11 +128,14 @@ against measured alertness or test scores.
 
 - **Claude Code** (Anthropic) helped design and write this project.
 - **AI coach and reader (OpenRouter, free models):** `coach.py` sends the twin's numbers to a free open
-  model (Google Gemma 4 31B, with OpenRouter's free router as backup) to write the coach note, and sends a typed
+  model (Google Gemma 4 31B, then Gemma 4 26B, then OpenRouter's free router) to write the coach note, and sends a typed
   log there only when the rule-based reader can't parse it. Twin then shows what the AI read so you can check it.
   If the key is missing or the free quota runs out, Twin falls back to the rule-based coach and reader. Set
-  `OPENROUTER_API_KEY` to switch it on.
-- **APIs and data:** the `circadian` package (Arcascope) and the Skeldon 2023 model. No user data is stored.
+  `OPENROUTER_API_KEY` to switch it on. Free models have a small daily quota, so a coach note is saved in your
+  browser and reused, and the sample week's note was written once by the same model and saved
+  (`web/sample-coach.json`), so trying the sample spends none.
+- **APIs and data:** the `circadian` package (Arcascope), the Skeldon 2023 model, and the open Fitabase Fitbit
+  data (Zenodo 53894). Twin stores no user data.
 
 ## Run it locally
 
