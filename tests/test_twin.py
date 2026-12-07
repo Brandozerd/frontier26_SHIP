@@ -162,3 +162,8 @@ def test_student_wording(line, bed, wake):
 def test_a_duration_is_not_a_bedtime():
     with pytest.raises(twin.ParseError):
         twin.parse_log("mon slept 7 hours, bed 11:30\nbed 11 woke 7\nbed 11 woke 7")
+
+
+def test_reset_starts_tonight_at_the_headline_bedtime():
+    r = twin.analyze(twin.parse_log(twin.SAMPLE), alarm=6.5, need=8.5)
+    assert r["plan"]["nights"][0]["bed"] == r["best"]["bed"]

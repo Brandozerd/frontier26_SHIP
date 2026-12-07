@@ -257,7 +257,7 @@ def _walk(m, state, t_end, start, goal, days, wakes, base):
         wake_t, eve = t, (t // 24) * 24 + 18
         dim = lambda x: MORNING_LUX if x - wake_t < 1 else engine.awake_lux(x % 24)
         s, t = engine.run_span(m2, s, t, eve, dim, False, trace)
-        want = max(goal, start - (start - goal) * (k + 1) / n)
+        want = max(goal, start - (start - goal) * k / max(n - 1, 1))  # night 1 is tonight: the headline bedtime
         win = _window(m2, s, t)
         floor = engine.evening(win) - base / 60 if win is not None else want
         bed = min(_quarter_up(max(want, floor, prev - MAX_STEP)), start)
