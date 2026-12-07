@@ -9,8 +9,7 @@ especially should be yours. Fill in the [brackets].
 Twin
 
 ## Short description (tagline)
-Your body clock, built from your week. Type a week of sleep like you'd text a friend, and Twin tells you when to
-go to bed tonight.
+Type your week of sleep like you'd text a friend. Twin models your body clock and tells you when to go to bed tonight.
 
 ## Track
 SHIP (Buildathon)
